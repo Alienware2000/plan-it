@@ -109,6 +109,7 @@ button:disabled { cursor: default; }
 .avatar-1 { background: #F9CFDD; color: #8C2B50; }   /* petal */
 .avatar-2 { background: #CDD5EC; color: #2D3F73; }   /* dusk */
 .avatar-3 { background: #CFE8D9; color: #1F6B43; }   /* clover */
+.avatar-app { background: var(--ink); color: #fff; }   /* Plan-It itself, in the chat */
 .avatar-none { width: 30px; height: 30px; background: var(--sunk); color: var(--ink-2); }
 
 .dots { display: inline-flex; gap: 3px; }

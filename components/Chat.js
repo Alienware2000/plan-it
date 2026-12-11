@@ -3,7 +3,7 @@
 // The group chat panel. Whatever a member sends here (a message, a link,
 // a pasted screenshot, or several links at once) is turned into Activity Cards.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, Fragment } from "react";
 import { findLinks, linkSource } from "@/lib/links";
 import { CloseIcon, ImageIcon, ListIcon, SendIcon } from "./Icons";
 import { Avatar } from "./People";
@@ -106,6 +106,9 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The message could not be sent.");
+      if (wasBulk && result.unread > 0 && result.cards.length > 0) {
+        setError(`${result.unread} of those links could not be opened. Send each one again with the place name.`);
+      }
       await onSent(result);
     } catch (problem) {
       setError(problem.message === "Failed to fetch" ? "No connection. Check the internet and send again." : problem.message);
@@ -126,7 +129,7 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
     <section className="chat" aria-label="Group chat">
       <header className="chat-head">
         <h2>Group chat</h2>
-        <p>Send a place, a link or a screenshot. It becomes a card.</p>
+        <p>Send a place name, a screenshot, or a link with the place name. Each one becomes a card.</p>
       </header>
 
       <div className="chat-scroll" ref={scroller}>
@@ -137,10 +140,10 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
         )}
         {shown.map((message, i) => {
           const mine = message.sender === me;
-          const firstOfRun = i === 0 || shown[i - 1].sender !== message.sender;
+          const firstOfRun = i === 0 || shown[i - 1].sender !== message.sender || shown[i - 1].status === "ask";
           const made = (message.card_ids || []).map((id) => cardsById[id]).filter(Boolean);
           const imageSrc = message.localImage || (message.has_image ? `/api/messages/${message.id}/image` : null);
-          return (
+          const row = (
             <div key={message.id} className={`msg${mine ? " msg-mine" : ""}${firstOfRun ? " msg-first" : ""}`}>
               {!mine && (firstOfRun ? <Avatar members={trip.members} name={message.sender} size={28} /> : <span className="msg-indent" />)}
               <div className="msg-body">
@@ -171,6 +174,21 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
                 ))}
               </div>
             </div>
+          );
+          if (message.status !== "ask") return row;
+          // A link we could not read: ask for the name. The next message from
+          // this person becomes the card and keeps the link as its source.
+          return (
+            <Fragment key={message.id}>
+              {row}
+              <div className="msg msg-first">
+                <span className="avatar avatar-app" style={{ width: 28, height: 28, fontSize: 12 }}>P</span>
+                <div className="msg-body">
+                  <span className="msg-name">Plan-It</span>
+                  <div className="bubble"><span className="bubble-text">We couldn&apos;t open that one. What&apos;s the place called?</span></div>
+                </div>
+              </div>
+            </Fragment>
           );
         })}
       </div>

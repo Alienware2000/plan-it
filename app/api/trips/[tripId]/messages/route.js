@@ -2,7 +2,7 @@
 // Body: { sender, text, image?, bulk? }
 // With bulk: true, every line of text is treated as its own idea.
 
-import { finishMessage, getTrip, insertMessage } from "@/lib/db";
+import { finishMessage, getTrip, insertMessage, linkWaitingForName } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
 import { createCardsFromMessage } from "@/lib/ideas";
 
@@ -21,10 +21,15 @@ export async function POST(request, { params }) {
   if (!text && !image) return problem("Write a message or paste a screenshot.");
   if (image && image.length > 1_500_000) return problem("That image is too large.");
 
+  // If we just asked this person what a link was, this message is the answer,
+  // and the card it makes keeps that link as its source.
+  const askedAbout = body.bulk ? null : await linkWaitingForName(tripId, sender);
+
   // Save the message straight away so everyone sees it while it is being read.
   const message = await insertMessage({ tripId, sender, text, image });
 
   let results = [];
+  let status = "done";
   try {
     if (body.bulk) {
       const lines = text.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 12);
@@ -32,15 +37,18 @@ export async function POST(request, { params }) {
         lines.map((line) => createCardsFromMessage(tripId, sender, line, null, { sourceKind: "bulk" }))
       );
     } else {
-      results = [await createCardsFromMessage(tripId, sender, text, image)];
+      results = [await createCardsFromMessage(tripId, sender, text, image, askedAbout ? { link: askedAbout } : {})];
     }
   } finally {
     const cardIds = results.flatMap((r) => r.cards.map((card) => card.id));
-    await finishMessage(message.id, cardIds);
+    // A link we could not read makes no card. The chat asks for the place name.
+    status = cardIds.length === 0 && results.some((r) => r.ask) ? "ask" : "done";
+    await finishMessage(message.id, cardIds, status);
   }
 
   return json({
-    message: { ...message, status: "done" },
+    message: { ...message, status },
+    unread: results.filter((r) => r.ask).length,
     cards: results.flatMap((r) => r.cards),
     duplicates: results.flatMap((r) => r.duplicates),
     usedFallback: results.some((r) => r.usedFallback),
