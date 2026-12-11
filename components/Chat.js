@@ -142,7 +142,7 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
           const imageSrc = message.localImage || (message.has_image ? `/api/messages/${message.id}/image` : null);
           return (
             <div key={message.id} className={`msg${mine ? " msg-mine" : ""}${firstOfRun ? " msg-first" : ""}`}>
-              {!mine && (firstOfRun ? <Avatar name={message.sender} size={28} /> : <span className="msg-indent" />)}
+              {!mine && (firstOfRun ? <Avatar members={trip.members} name={message.sender} size={28} /> : <span className="msg-indent" />)}
               <div className="msg-body">
                 {!mine && firstOfRun && (
                   <span className="msg-name">{message.sender}</span>

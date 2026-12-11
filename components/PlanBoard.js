@@ -82,9 +82,13 @@ export default function PlanBoard({ days, bank, onMove, head, fresh, children })
       const map = board.querySelector(".board-map").getBoundingClientRect();
       const sideBySide = map.left > 200;
       const line = sideBySide ? map.top + 170 : map.bottom + 90;
+      // On a phone, the page starts on the whole trip. Days take over once
+      // the map has been scrolled up to where it sticks.
+      const mapEl = board.querySelector(".board-map");
+      const stuck = sideBySide || map.top <= parseFloat(getComputedStyle(mapEl).top) + 4;
       let current = null;
       for (const section of board.querySelectorAll("[data-day]")) {
-        if (section.getBoundingClientRect().top <= line) current = Number(section.dataset.day);
+        if (stuck && section.getBoundingClientRect().top <= line) current = Number(section.dataset.day);
       }
       setFocusDay((before) => {
         if (before !== current) setActiveId(null);

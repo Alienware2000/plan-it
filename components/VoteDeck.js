@@ -135,7 +135,7 @@ export default function VoteDeck({ trip, cards, me, onVote, onDone }) {
             <div className="swipe-people">
               {card.suggested_by && (
                 <span className="swipe-by">
-                  <Avatar name={card.suggested_by} size={24} />
+                  <Avatar members={trip.members} name={card.suggested_by} size={24} />
                   <span>
                     from {card.suggested_by}
                     {card.source_link && (

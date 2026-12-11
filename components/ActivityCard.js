@@ -8,7 +8,7 @@ import { HeartIcon } from "./Icons";
 import { Avatar } from "./People";
 import Photo from "./Photo";
 
-export default function ActivityCard({ card, me, onToggleLike, isNew }) {
+export default function ActivityCard({ card, members, me, onToggleLike, isNew }) {
   const likedByMe = card.likes.includes(me);
   const where = [
     CATEGORY_LABELS[card.category] || "Other",
@@ -34,7 +34,7 @@ export default function ActivityCard({ card, me, onToggleLike, isNew }) {
 
         <div className="card-foot">
           <span className="card-by">
-            {card.suggested_by && <Avatar name={card.suggested_by} size={24} />}
+            {card.suggested_by && <Avatar members={members} name={card.suggested_by} size={24} />}
             <span>
               from {card.suggested_by || "someone"}
               {card.source_link && (

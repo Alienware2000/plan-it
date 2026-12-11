@@ -1,4 +1,4 @@
-// Fills the database with the demo trip: Tokyo, 5 days, 4 friends, 25 cards.
+// Fills the database with the demo trip: Tokyo, 5 days, 4 friends, 33 cards.
 // Run it with:  npm run seed
 // Running it again wipes the demo trip and starts it fresh.
 
@@ -43,8 +43,16 @@ const CARDS = [
   ["Gonpachi Nishi-Azabu", "The big wooden izakaya with skewers and soba", "Roppongi", "1 Chome-13-11 Nishiazabu, Minato City, Tokyo", 35.6598, 139.7227, "food", "$$$", 90, everyDay(t(11, 30), t(27)), "Jordan", "https://www.instagram.com/reel/C9gonpachi/", ["Jordan", "Alex", "Maya"]],
   ["Karaoke Kan Shibuya", "Private karaoke rooms, late into the night", "Shibuya", "30-8 Udagawacho, Shibuya City, Tokyo", 35.6605, 139.6985, "nightlife", "$$", 120, everyDay(t(11), t(29)), "Jordan", null, ["Alex", "Maya", "Jordan", "Sarah"]],
   ["Odaiba waterfront", "Bay views, the Rainbow Bridge and a giant robot statue", "Odaiba", "1 Chome-4 Daiba, Minato City, Tokyo", 35.6298, 139.7753, "nature", "free", 90, null, "Jordan", null, ["Jordan"]],
-  ["Mori Art Museum", "Contemporary art on the 53rd floor in Roppongi", "Roppongi", "6 Chome-10-1 Roppongi, Minato City, Tokyo", 35.6604, 139.7292, "activity", "$$", 90, everyDay(t(10), t(22)), "Sarah", null, []],
-  ["Yanaka Ginza", "Old-Tokyo shopping street with croquettes and cats", "Yanaka", "3 Chome-13-1 Yanaka, Taito City, Tokyo", 35.7276, 139.765, "shopping", "$", 75, everyDay(t(10), t(18)), "Sarah", null, []],
+  ["Mori Art Museum", "Contemporary art on the 53rd floor in Roppongi", "Roppongi", "6 Chome-10-1 Roppongi, Minato City, Tokyo", 35.6604, 139.7292, "activity", "$$", 90, everyDay(t(10), t(22)), "Sarah", null, ["Sarah"]],
+  ["Tokyo DisneySea", "A full day of rides and harbour shows", "Urayasu", "1-13 Maihama, Urayasu, Chiba", 35.6267, 139.8851, "activity", "$$$", 360, everyDay(t(9), t(21)), "Maya", "https://www.tiktok.com/@parksjapan/video/7322334455667788990", ["Maya"]],
+  ["Mount Takao hike", "An easy trail an hour west, with city views from the top", "Hachioji", "Takaomachi, Hachioji, Tokyo", 35.6251, 139.2437, "nature", "free", 300, null, "Sarah", null, ["Sarah"]],
+  ["Tokyo Tower", "The orange tower, lit up after dark", "Shiba", "4 Chome-2-8 Shibakoen, Minato City, Tokyo", 35.6586, 139.7454, "sight", "$$", 60, everyDay(t(9), t(23)), "Alex", null, ["Alex", "Jordan"]],
+  ["Ryogoku sumo morning practice", "Watch wrestlers train at a stable, then eat chanko stew", "Ryogoku", "1 Chome-3-28 Yokoami, Sumida City, Tokyo", 35.6969, 139.7933, "activity", "$$", 120, everyDay(t(8), t(11)), "Jordan", null, ["Jordan"]],
+  ["Kappabashi Kitchen Street", "Knives, ceramics and plastic display food", "Asakusa", "3 Chome-18-2 Matsugaya, Taito City, Tokyo", 35.7143, 139.7886, "shopping", "$", 75, closedOn(0, t(10), t(17)), "Maya", null, ["Maya"]],
+  ["Daikanyama T-Site", "A bookshop you can lose an afternoon in", "Daikanyama", "17-5 Sarugakucho, Shibuya City, Tokyo", 35.6491, 139.6998, "shopping", "$$", 75, everyDay(t(9), t(22)), "Sarah", "https://www.instagram.com/p/C9daikanyama/", ["Sarah"]],
+  ["Hie Shrine", "A tunnel of red torii gates in the middle of the city", "Akasaka", "2 Chome-10-5 Nagatacho, Chiyoda City, Tokyo", 35.6747, 139.7396, "sight", "free", 45, everyDay(t(6), t(17)), "Sarah", null, ["Sarah"]],
+  ["Tsukishima Monja Street", "Grill your own monjayaki at the table", "Tsukishima", "1 Chome-3 Tsukishima, Chuo City, Tokyo", 35.6636, 139.7818, "food", "$$", 75, everyDay(t(11), t(22)), "Alex", null, ["Alex", "Maya"]],
+  ["Yanaka Ginza", "Old-Tokyo shopping street with croquettes and cats", "Yanaka", "3 Chome-13-1 Yanaka, Taito City, Tokyo", 35.7276, 139.765, "shopping", "$", 75, everyDay(t(10), t(18)), "Sarah", null, ["Sarah"]],
 ];
 
 // Chat lines, each tied to the card it produced.

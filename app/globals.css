@@ -105,6 +105,10 @@ button:disabled { cursor: default; }
   border-radius: 50%; background: var(--petal); color: var(--ink);
   font-weight: 600; line-height: 1;
 }
+.avatar-0 { background: #FBDF9C; color: #6B4700; }   /* marigold */
+.avatar-1 { background: #F9CFDD; color: #8C2B50; }   /* petal */
+.avatar-2 { background: #CDD5EC; color: #2D3F73; }   /* dusk */
+.avatar-3 { background: #CFE8D9; color: #1F6B43; }   /* clover */
 .avatar-none { width: 30px; height: 30px; background: var(--sunk); color: var(--ink-2); }
 
 .dots { display: inline-flex; gap: 3px; }
@@ -293,13 +297,16 @@ button:disabled { cursor: default; }
 .wanted-row::-webkit-scrollbar { display: none; }
 .wanted-item {
   position: relative; flex: none; width: 72%; max-width: 320px; aspect-ratio: 4 / 3; scroll-snap-align: center;
-  border-radius: 20px; overflow: hidden; background: var(--sunk); text-align: left; color: #fff;
+  border-radius: 20px; overflow: hidden; background: var(--sunk); color: #fff; scroll-margin-top: calc(var(--top-height) + 16px);
 }
+.wanted-item .like { position: absolute; right: 12px; bottom: 6px; color: #fff; font-size: 15px; }
+.wanted-item .like-on svg { color: #fff; }
+.wanted-item .wanted-text { padding-right: 72px; pointer-events: none; }
 .wanted-item .photo { position: absolute; inset: 0; }
 .wanted-item .photo-credit { display: none; }
 .wanted-text { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 2px; padding: 40px 16px 14px; background: linear-gradient(transparent, rgba(28, 25, 23, 0.72)); }
 .wanted-text strong { font-family: var(--display); font-style: italic; font-weight: 500; font-size: 24px; line-height: 28px; letter-spacing: -0.01em; }
-.wanted-text span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wanted-text span { font-size: 13px; line-height: 16px; font-weight: 600; }
 
 .filters { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 32px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: -4px calc(var(--gutter) * -1); padding: 8px var(--gutter); }
@@ -313,9 +320,10 @@ button:disabled { cursor: default; }
 .sort { flex: none; display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); }
 .sort select { height: 28px; border: 0; border-radius: 999px; padding: 0 10px; background: var(--sunk); font-weight: 600; color: var(--ink); }
 
-/* Cards flow down columns, so each can be as tall as its photo and text need. */
-.grid { columns: 2; column-gap: 12px; margin-top: 16px; }
-.grid > * { break-inside: avoid; margin-bottom: 12px; }
+/* Cards sit in columns (see Masonry.js), so each can be as tall as its photo
+   and text need while the first row lines up along the top. */
+.grid { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; }
+.grid-col { flex: 1; min-width: 0; display: grid; gap: 12px; }
 
 .bank-empty { margin: 56px auto 0; padding: 0 16px; max-width: 420px; text-align: center; }
 .bank-empty p { color: var(--ink-2); margin: 8px 0 20px; }
@@ -325,8 +333,7 @@ button:disabled { cursor: default; }
   .wanted-item { width: auto; max-width: none; aspect-ratio: auto; height: clamp(200px, 20vw, 280px); }
   .chips { margin: -4px 0; padding: 8px 0; flex-wrap: wrap; overflow: visible; }
   .sort { display: flex; }
-  .grid { columns: 220px; column-gap: 16px; }
-  .grid > * { margin-bottom: 16px; }
+  .grid, .grid-col { gap: 16px; }
 }
 
 /* ---------- activity card ---------- */
@@ -704,7 +711,6 @@ button:disabled { cursor: default; }
 
 /* tablet: three columns of cards, and a tab pill that does not stretch */
 @media (min-width: 600px) and (max-width: 899px) {
-  .grid { columns: 3; }
   .wanted-item { width: 42%; }
   .tabs { left: 50%; right: auto; width: 420px; margin-left: -210px; }
   .home-form { max-width: 520px; }
@@ -716,7 +722,7 @@ button:disabled { cursor: default; }
   .btn-quiet:hover:not(:disabled), .move:hover { box-shadow: var(--e1), 0 0 0 1px rgba(28, 25, 23, 0.1); }
   .tab:hover { color: var(--ink); }
   .chip:not(.on):hover, .me:hover, .icon-btn:hover, .play:hover { background: rgba(28, 25, 23, 0.07); color: var(--ink); }
-  .like:hover { color: var(--clover); }
+  .card .like:hover { color: var(--clover); }
 }
 
 /* ---------- less motion ---------- */

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS } from "@/lib/cards";
 import ActivityCard from "./ActivityCard";
 import Chat from "./Chat";
+import Masonry from "./Masonry";
 import Photo from "./Photo";
 import { CalendarIcon, ChatIcon, CheckIcon, GridIcon, HeartIcon, LinkIcon } from "./Icons";
 import { Avatar } from "./People";
@@ -186,6 +187,9 @@ export default function TripApp({ tripId, checkoutUrl }) {
     .filter((card) => card.likes.length > 0)
     .sort((a, b) => b.likes.length - a.likes.length || a.name.localeCompare(b.name))
     .slice(0, 3);
+  // Those three are not shown a second time in the grid below.
+  const showWanted = mostWanted.length === 3;
+  const inGrid = showWanted ? visible.filter((card) => !mostWanted.includes(card)) : visible;
   const toVote = me ? cards.filter((card) => !card.likes.includes(me) && !card.skips.includes(me)).length : 0;
 
   return (
@@ -217,7 +221,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
             {copied ? "Copied" : "Invite friends"}
           </button>
           <button className="me" onClick={() => setAskName(true)} aria-label={me ? `You are ${me}. Switch person` : "Pick your name"}>
-            {me ? <Avatar name={me} size={30} /> : <span className="avatar avatar-none">?</span>}
+            {me ? <Avatar members={trip.members} name={me} size={30} /> : <span className="avatar avatar-none">?</span>}
             <span>{me || "Who are you?"}</span>
           </button>
         </div>
@@ -237,22 +241,31 @@ export default function TripApp({ tripId, checkoutUrl }) {
               </p>
             </div>
             <div className="bank-people">
-              {trip.members.map((name) => <Avatar key={name} name={name} size={30} />)}
+              {trip.members.map((name) => <Avatar members={trip.members} key={name} name={name} size={30} />)}
             </div>
           </div>
 
-          {mostWanted.length === 3 && (
+          {showWanted && (
             <section className="wanted" aria-label="Most wanted">
               <h2 className="eyebrow">Most wanted</h2>
               <div className="wanted-row">
                 {mostWanted.map((card) => (
-                  <button key={card.id} className="wanted-item" onClick={() => openCard(card.id)}>
+                  <article key={card.id} className="wanted-item" id={`card-${card.id}`}>
                     <Photo card={card} />
-                    <span className="wanted-text">
+                    <div className="wanted-text">
                       <strong>{card.name}</strong>
-                      <span><HeartIcon size={14} filled /> {card.likes.length} of {trip.members.length}</span>
-                    </span>
-                  </button>
+                      <span>{card.area}</span>
+                    </div>
+                    <button
+                      className={card.likes.includes(me) ? "like like-on" : "like"}
+                      onClick={() => vote(card, card.likes.includes(me) ? null : true)}
+                      aria-pressed={card.likes.includes(me)}
+                      aria-label={card.likes.includes(me) ? `Remove your like from ${card.name}` : `Like ${card.name}`}
+                    >
+                      {card.likes.length}
+                      <HeartIcon size={20} filled={card.likes.includes(me)} />
+                    </button>
+                  </article>
                 ))}
               </div>
             </section>
@@ -285,12 +298,12 @@ export default function TripApp({ tripId, checkoutUrl }) {
               <button className="btn show-phone" onClick={() => go("chat")}>Open the chat</button>
             </div>
           ) : (
-            <div className="grid">
-              {visible.map((card) => (
-                <ActivityCard key={card.id} card={card} me={me}
+            <Masonry>
+              {inGrid.map((card) => (
+                <ActivityCard key={card.id} card={card} members={trip.members} me={me}
                   isNew={newIds.includes(card.id)} onToggleLike={(c) => vote(c, c.likes.includes(me) ? null : true)} />
               ))}
-            </div>
+            </Masonry>
           )}
         </main>
 
@@ -317,7 +330,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
             <div className="who">
               {trip.members.map((name) => (
                 <button key={name} className={name === me ? "who-btn on" : "who-btn"} onClick={() => chooseName(name)}>
-                  <Avatar name={name} size={36} />
+                  <Avatar members={trip.members} name={name} size={36} />
                   {name}
                 </button>
               ))}
