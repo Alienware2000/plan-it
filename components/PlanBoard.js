@@ -16,6 +16,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import PlanDays from "./PlanDays";
+import PlanIdeas from "./PlanIdeas";
 import PlanMap from "./PlanMap";
 
 // The calendar is only loaded when someone ticks it.
@@ -93,8 +94,8 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, c
       frame = 0;
       const board = boardRef.current;
       if (!board || Date.now() < quietUntil.current) return;
-      // The map follows the timeline only in the list-and-map layout.
-      if (board.classList.contains("board-panes")) return;
+      // The map follows the timed list when the two are side by side.
+      if (!show.ideas || !show.map || show.calendar) return;
       const map = board.querySelector(".board-map").getBoundingClientRect();
       const sideBySide = map.left > 200;
       const line = sideBySide ? map.top + 170 : map.bottom + 90;
@@ -124,19 +125,18 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, c
       window.removeEventListener("wheel", onHand);
       window.removeEventListener("touchmove", onHand);
     };
-  }, []);
+  }, [show.ideas, show.map, show.calendar]);
 
   const board = { focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying };
 
-  // The usual layout is the list beside the map. Any other mix of the three
-  // views is laid out as equal panes under the heading (laptop only).
-  const usual = show.ideas && show.map && !show.calendar;
-  const classes = ["board", fresh && "board-fresh", !usual && "board-panes", !show.ideas && "hide-ideas", !show.map && "hide-map"].filter(Boolean).join(" ");
-
-  const columns = [show.ideas && "minmax(0, 1fr)", show.calendar && "minmax(0, 1.6fr)", show.map && "minmax(0, 1fr)"].filter(Boolean).join(" ");
+  // Which views are on, as a class: "views-im" is the usual list beside the
+  // map, "views-imc" adds the calendar, "views-mc" is map and calendar, and so on.
+  // The order on screen is always list, map, calendar: the map sits in the middle.
+  const views = `views-${show.ideas ? "i" : ""}${show.map ? "m" : ""}${show.calendar ? "c" : ""}`;
+  const classes = ["board", fresh && "board-fresh", views].filter(Boolean).join(" ");
 
   return (
-    <div className={classes} ref={boardRef} style={usual ? undefined : { gridTemplateColumns: columns }}>
+    <div className={classes} ref={boardRef}>
       <div className="board-head">
         {head}
         <fieldset className="panes">
@@ -150,15 +150,18 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, c
         </fieldset>
       </div>
       <div className="board-map">
-        <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} onPickDay={pickDay} onPickStop={pickStop} />
+        {show.map && <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} onPickDay={pickDay} onPickStop={pickStop} />}
       </div>
       {show.calendar && (
         <div className="board-cal">
-          <PlanCalendar days={days} activeId={activeId} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} />
+          <PlanCalendar days={days} activeId={activeId} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} />
         </div>
       )}
       <div className="board-days">
-        <PlanDays days={days} bank={bank} onMove={onMove} board={board} />
+        {/* Beside the calendar, the organizer's list shows the ideas still waiting; otherwise, the timed days. */}
+        {show.calendar && onMove
+          ? <PlanIdeas bank={bank} days={days} onMove={onMove} />
+          : <PlanDays days={days} bank={bank} onMove={onMove} board={board} />}
         {children}
       </div>
     </div>

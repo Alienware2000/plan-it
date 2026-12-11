@@ -31,7 +31,7 @@ function hopText(previous, card) {
 
 // The "Move" menu on a stop or bank idea. A plain <select>, so phones show
 // their own picker.
-function MoveMenu({ card, days, onMove }) {
+export function MoveMenu({ card, days, onMove }) {
   return (
     <select
       className="move"
