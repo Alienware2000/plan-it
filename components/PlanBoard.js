@@ -52,6 +52,8 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
   }
 
   // A wide screen starts with all three views: list, map and calendar.
+  // A laptop without room for three starts with the map and the calendar.
+  // (A phone keeps the list under the map.)
   // If the window is made narrower while three are on, the list steps aside.
   useEffect(() => {
     const fit = () => {
@@ -59,6 +61,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
     };
     const start = requestAnimationFrame(() => {
       if (window.innerWidth >= ROOM_FOR_THREE) setShow({ ideas: true, calendar: true, map: true });
+      else if (window.innerWidth >= 1000) setShow({ ideas: false, calendar: true, map: true });
     });
     window.addEventListener("resize", fit);
     return () => { cancelAnimationFrame(start); window.removeEventListener("resize", fit); };

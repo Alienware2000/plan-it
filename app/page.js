@@ -1,6 +1,6 @@
 // The home page: start a trip, or open the demo trip.
 
-import Link from "next/link";
+import DemoButton from "@/components/DemoButton";
 import StartTrip from "@/components/StartTrip";
 import PhotoFan from "@/components/PhotoFan";
 import { listCards } from "@/lib/db";
@@ -25,7 +25,7 @@ export default async function Home() {
       <div className="home-in">
       <header className="home-top">
         <span className="wordmark">Plan-It</span>
-        <Link href="/t/tokyo" className="btn-quiet">Open the Tokyo demo trip</Link>
+        <DemoButton />
       </header>
       <main className="home-main">
         <section className="home-pitch">

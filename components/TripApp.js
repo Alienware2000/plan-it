@@ -46,6 +46,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
   const [toast, setToast] = useState("");
   const [copied, setCopied] = useState(false);
   const knownIds = useRef(null);
+  const nextBar = useRef(null); // the "what to do next" bar, which fades as the page scrolls
   const changes = useRef(0); // goes up whenever this browser sends a vote
 
   // Load the trip, then again every few seconds so new cards and votes appear.
@@ -109,6 +110,21 @@ export default function TripApp({ tripId, checkoutUrl }) {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [tripId]);
+
+  // The "what to do next" bar fades and lifts away over the first stretch of
+  // scrolling, instead of sliding under the top bar at full strength.
+  useEffect(() => {
+    const fade = () => {
+      const gone = Math.min(1, window.scrollY / 56);
+      if (!nextBar.current) return;
+      nextBar.current.style.opacity = 1 - gone;
+      nextBar.current.style.transform = `translateY(${gone * -8}px)`;
+      nextBar.current.style.pointerEvents = gone > 0.6 ? "none" : "";
+    };
+    fade();
+    window.addEventListener("scroll", fade, { passive: true });
+    return () => window.removeEventListener("scroll", fade);
+  });
 
   function chooseName(name) {
     localStorage.setItem(`plan-it:${tripId}:me`, name);
@@ -273,7 +289,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
       {offline && <p className="offline" role="status">Reconnecting. Your trip will catch up in a moment.</p>}
 
       {next && (
-        <div className="next" role="status">
+        <div className="next" role="status" ref={nextBar}>
           <span className="next-role">{isOrganizer ? "You are the organizer" : `${organizer} is the organizer`}</span>
           <span className="next-text">{next.text}</span>
           {next.label && next.view !== view && <button className="btn-quiet" onClick={() => go(next.view)}>{next.label}</button>}

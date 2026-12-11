@@ -10,7 +10,6 @@ const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_K
   auth: { persistSession: false },
 });
 
-const TRIP_ID = "tokyo";
 const MEMBERS = ["Alex", "Maya", "Jordan", "Sarah"];
 
 // Opening hours helpers. Times are minutes after midnight; Sunday is day 0.
@@ -88,7 +87,8 @@ async function loadPhotos() {
   return photos;
 }
 
-async function seed() {
+// Writes one copy of the demo trip under the given id.
+async function seed(TRIP_ID, shareId) {
   const photos = await loadPhotos();
   check(await db.from("trips").delete().eq("id", TRIP_ID));
   check(
@@ -100,7 +100,7 @@ async function seed() {
       end_date: "2027-05-18",
       members: MEMBERS,
       organizer: MEMBERS[0],
-      share_id: "tokyo-plan",
+      share_id: shareId,
     })
   );
 
@@ -142,7 +142,9 @@ async function seed() {
   console.log(`Seeded "${TRIP_ID}": ${cards.length} cards, ${votes.length} votes, ${CHAT.length} chat messages.`);
 }
 
-seed().catch((error) => {
+// "tokyo" is the shared demo trip. "tokyo-template" is a clean copy that no
+// page opens: each visitor's private demo is copied from it (see /api/demo).
+seed("tokyo", "tokyo-plan").then(() => seed("tokyo-template", "tokyo-template-plan")).catch((error) => {
   console.error("Seeding failed:", error.message);
   process.exit(1);
 });
