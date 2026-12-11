@@ -4,7 +4,7 @@
 
 const TILE = 256;
 
-export default function MapThumb({ lat, lng, zoom = 16, label }) {
+export default function MapThumb({ lat, lng, zoom = 15, label }) {
   if (lat == null || lng == null) {
     return (
       <div className="mapthumb mapthumb-empty">
@@ -26,7 +26,8 @@ export default function MapThumb({ lat, lng, zoom = 16, label }) {
     for (let dy = -1; dy <= 1; dy++) {
       tiles.push({
         key: `${dx},${dy}`,
-        src: `https://tile.openstreetmap.org/${zoom}/${tileX + dx}/${tileY + dy}.png`,
+        // A plain grey street map with no labels, so nothing shows in the local language.
+        src: `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${zoom}/${tileY + dy}/${tileX + dx}`,
         left: (tileX + dx - x) * TILE,
         top: (tileY + dy - y) * TILE,
       });
@@ -43,7 +44,7 @@ export default function MapThumb({ lat, lng, zoom = 16, label }) {
         ))}
       </div>
       <span className="mapthumb-pin" />
-      <span className="mapthumb-credit">© OpenStreetMap contributors</span>
+      <span className="mapthumb-credit">Map tiles © Esri</span>
     </div>
   );
 }
