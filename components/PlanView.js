@@ -1,21 +1,19 @@
 "use client";
 
 // The organizer's Plan view: a button that builds the itinerary, then the
-// result as a calendar or a map. Stops can be moved between days, and the
-// finished plan shared with a read-only link.
+// result as a timeline beside a live map (see PlanBoard). Stops can be moved
+// between days, and the finished plan shared with a read-only link.
 
 import { useState } from "react";
 import { formatTime } from "@/lib/cards";
 import { countDays, daysFromCards } from "@/lib/itinerary";
 import { CheckIcon, LinkIcon } from "./Icons";
-import PlanDays from "./PlanDays";
-import PlanMap from "./PlanMap";
+import PlanBoard from "./PlanBoard";
 
 export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVote }) {
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");   // short message after a move
-  const [show, setShow] = useState("calendar"); // "calendar" or "map"
   const [copied, setCopied] = useState(false);
 
   async function generate() {
@@ -89,23 +87,19 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
   const bank = cards.filter((card) => card.status !== "scheduled");
   const stopCount = cards.length - bank.length;
 
-  return (
-    <div className="plan">
+  const head = (
+    <>
       <div className="plan-head">
         <div>
           <h1>The plan</h1>
-          <p>{stopCount} stops over {days.length} days. Drag a stop to another day, or use Move, to change it.</p>
+          <p>{stopCount} stops over {days.length} days. Select a stop to see it on the map. Drag one to another day, or use Move, to change the plan.</p>
         </div>
         <div className="plan-actions">
-          <div className="switch" role="group" aria-label="Show the plan as">
-            <button className={show === "calendar" ? "on" : ""} onClick={() => setShow("calendar")}>Calendar</button>
-            <button className={show === "map" ? "on" : ""} onClick={() => setShow("map")}>Map</button>
-          </div>
-          <button className="btn-quiet" onClick={generate} disabled={building}>
-            {building ? <>Rebuilding <span className="dots"><i /><i /><i /></span></> : "Rebuild from votes"}
-          </button>
           <button className="btn" onClick={copyShareLink}>
             {copied ? <><CheckIcon size={18} /> Link copied</> : <><LinkIcon size={18} /> Share plan</>}
+          </button>
+          <button className="btn-quiet" onClick={generate} disabled={building}>
+            {building ? <>Rebuilding <span className="dots"><i /><i /><i /></span></> : "Rebuild from votes"}
           </button>
         </div>
       </div>
@@ -121,24 +115,26 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
           <a className="btn btn-hi" href={checkoutUrl} target="_blank" rel="noreferrer">Unlock this trip, $12</a>
         </div>
       )}
+    </>
+  );
 
-      {show === "map" && <PlanMap days={days} />}
-      {show === "calendar" && <PlanDays days={days} members={trip.members} bank={bank} onMove={move} />}
-
-      <details className="rules">
-        <summary>How this plan was made</summary>
-        <ol>
-          <li>Ideas are ranked by likes. Ideas nobody liked stay in the bank.</li>
-          <li>Starting from the most liked, each idea joins the day whose other stops are closest to it.</li>
-          <li>Within a day, stops are put in the order with the least travel where every place is open when you arrive.</li>
-          <li>Travel time is estimated from distance: short hops are walked, longer ones count as a train ride.</li>
-          <li>A day runs from {formatTime(trip.day_start)} to {formatTime(trip.day_end)}, holds at most six stops and two meals.</li>
-          <li>Each day is scored by how much of it is spoken for: light, balanced or packed.</li>
-          <li>When you move a stop, the days it left and joined are re-timed with the same rules.</li>
-        </ol>
-      </details>
-
+  return (
+    <>
+      <PlanBoard days={days} members={trip.members} bank={bank} onMove={move} head={head}>
+        <details className="rules">
+          <summary>How this plan was made</summary>
+          <ol>
+            <li>Ideas are ranked by likes. Ideas nobody liked stay in the bank.</li>
+            <li>Starting from the most liked, each idea joins the day whose other stops are closest to it.</li>
+            <li>Within a day, stops are put in the order with the least travel where every place is open when you arrive.</li>
+            <li>Travel time is estimated from distance: short hops are walked, longer ones count as a train ride.</li>
+            <li>A day runs from {formatTime(trip.day_start)} to {formatTime(trip.day_end)}, holds at most six stops and two meals.</li>
+            <li>Each day is scored by how much of it is spoken for: light, balanced or packed.</li>
+            <li>When you move a stop, the days it left and joined are re-timed with the same rules.</li>
+          </ol>
+        </details>
+      </PlanBoard>
       {notice && <div className="toast" role="status">{notice}</div>}
-    </div>
+    </>
   );
 }

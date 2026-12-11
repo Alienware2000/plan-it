@@ -1,0 +1,123 @@
+"use client";
+
+// The plan as one view: the itinerary timeline and a live map side by side
+// (the map sits on top on a phone). This component owns what the two share:
+//
+//   focusDay  the day the map is showing. It follows the timeline as you
+//             scroll, so reading the plan moves the map with you.
+//   activeId  the selected stop. The map flies to it.
+//   hoverId   the stop under the mouse. Its pin lights up.
+//   playing   the day being "played": the map visits its stops one by one.
+//
+// Used by the organizer's Plan view (with `onMove`) and the read-only share page.
+
+import { useEffect, useRef, useState } from "react";
+import PlanDays from "./PlanDays";
+import PlanMap from "./PlanMap";
+
+const SECONDS_PER_STOP = 2.8;
+
+export default function PlanBoard({ days, members, bank, onMove, head, children }) {
+  const boardRef = useRef(null);
+  const quietUntil = useRef(0);   // while we scroll the page ourselves, scrolling does not change the day
+  const timer = useRef(null);     // the "play the day" timer
+  const [focusDay, setFocusDay] = useState(null);
+  const [activeId, setActiveId] = useState(null);
+  const [hoverId, setHoverId] = useState(null);
+  const [playing, setPlaying] = useState(null);
+
+  const hush = (ms = 1100) => { quietUntil.current = Date.now() + ms; };
+  const scrollTo = (element) => { hush(); element?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+
+  function stopPlaying() {
+    clearTimeout(timer.current);
+    setPlaying(null);
+  }
+
+  // A stop was clicked, in the timeline ("list") or on the map ("map").
+  function pickStop(card, from) {
+    stopPlaying();
+    const again = activeId === card.id;
+    setActiveId(again ? null : card.id);
+    setFocusDay(card.day_index);
+    if (from === "map") scrollTo(document.getElementById(`stop-${card.id}`));
+  }
+
+  // A day button on the map was clicked. `null` means the whole trip.
+  function pickDay(index) {
+    stopPlaying();
+    setActiveId(null);
+    setFocusDay(index);
+    hush();
+    if (index === null) boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else boardRef.current?.querySelector(`[data-day="${index}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // Visits each stop of a day in order, then pulls back to show the whole day.
+  function play(day) {
+    stopPlaying();
+    const stops = day.stops.filter((card) => card.lat != null && card.lng != null);
+    setFocusDay(day.index);
+    setPlaying(day.index);
+    let next = 0;
+    const step = () => {
+      if (next >= stops.length) { setActiveId(null); setPlaying(null); return; }
+      setActiveId(stops[next].id);
+      hush(SECONDS_PER_STOP * 1000 + 400);
+      document.getElementById(`stop-${stops[next].id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      next += 1;
+      timer.current = setTimeout(step, SECONDS_PER_STOP * 1000);
+    };
+    step();
+  }
+
+  // Follow the timeline: the day whose section has reached the reading line
+  // (a little below the sticky header or map) becomes the day in focus.
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const board = boardRef.current;
+      if (!board || Date.now() < quietUntil.current) return;
+      const map = board.querySelector(".board-map").getBoundingClientRect();
+      const sideBySide = map.left > 200;
+      const line = sideBySide ? map.top + 170 : map.bottom + 90;
+      let current = null;
+      for (const section of board.querySelectorAll("[data-day]")) {
+        if (section.getBoundingClientRect().top <= line) current = Number(section.dataset.day);
+      }
+      setFocusDay((before) => {
+        if (before !== current) setActiveId(null);
+        return current;
+      });
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    // Scrolling by hand takes over from "play the day".
+    const onHand = () => { clearTimeout(timer.current); setPlaying(null); quietUntil.current = 0; };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", onHand, { passive: true });
+    window.addEventListener("touchmove", onHand, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer.current);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onHand);
+      window.removeEventListener("touchmove", onHand);
+    };
+  }, []);
+
+  const board = { focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying };
+
+  return (
+    <div className="board" ref={boardRef}>
+      <div className="board-head">{head}</div>
+      <div className="board-map">
+        <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} onPickDay={pickDay} onPickStop={pickStop} />
+      </div>
+      <div className="board-days">
+        <PlanDays days={days} members={members} bank={bank} onMove={onMove} board={board} />
+        {children}
+      </div>
+    </div>
+  );
+}

@@ -34,8 +34,9 @@ after the raw text. With it, the model reads the message and fills the card in.
       Chat.js             the group chat panel
       VoteDeck.js         swipe to vote
       PlanView.js         the Plan tab: generate, share, unlock
-      PlanDays.js         the calendar, with stops you can move
-      PlanMap.js          the map, with the itinerary floating over it
+      PlanBoard.js        timeline and map side by side; owns what they share (day in focus, selected stop)
+      PlanDays.js         the timeline, with stops you can move
+      PlanMap.js          the live map: pins, routes, camera
       Photo.js            a card's photo
     lib/                  logic with no interface
       ideas.js            createCardsFromMessage: the one door every idea comes through

@@ -492,162 +492,161 @@ button:disabled { cursor: default; }
 
 /* ---------- plan ---------- */
 
-.planning { padding: 20px 16px calc(var(--nav-height) + 40px); }
-
-.plan-start { max-width: 520px; margin: 8vh auto 0; display: grid; gap: 14px; justify-items: start; }
+.plan-start { max-width: 520px; margin: 0 auto; padding: calc(8vh + 20px) 16px calc(var(--nav-height) + 40px); display: grid; gap: 14px; justify-items: start; }
 .plan-start h1 { font-family: var(--display); font-size: clamp(32px, 6vw, 46px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; }
 .plan-start p { color: var(--slate); font-size: 17px; }
 .plan-start .plan-count { color: var(--ink); font-weight: 600; font-size: 15px; }
 .plan-start .btn { margin-top: 6px; }
 
-.plan { max-width: 1240px; margin: 0 auto; }
-.plan-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.plan-head h1 { font-family: var(--display); font-size: clamp(30px, 5vw, 40px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
-.plan-head p { color: var(--slate); margin-top: 4px; }
+/* The board: timeline and live map. On a phone the map sticks to the top and
+   the timeline scrolls under it. On a laptop they sit side by side and the
+   map stays put while the timeline scrolls. */
+.board {
+  --board-top: var(--top-height);   /* where sticky things stop: just under the top bar */
+  --map-h: 38dvh;
+  --stick: calc(var(--board-top) + var(--map-h));
+  scroll-margin-top: var(--board-top);
+}
+.board-head { padding: 22px 16px 18px; }
+.board-map { position: sticky; top: var(--board-top); z-index: 4; height: var(--map-h); }
+.board-days { padding: 6px 16px calc(var(--nav-height) + 48px); }
 
-.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 12px; margin-top: 22px; align-items: start; }
-.day { border: 1.5px solid var(--line); border-radius: 18px; padding: 16px; background: var(--paper); }
-.day-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.day-head h2 { font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.plan-head { display: grid; gap: 14px; }
+.plan-head h1 { font-family: var(--display); font-size: clamp(32px, 5vw, 44px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; }
+.plan-head p { color: var(--slate); margin-top: 6px; max-width: 46ch; }
+.plan-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* a day */
+.day { --day: var(--ink); scroll-margin-top: var(--stick); border-radius: 18px; margin: 0 -10px; padding: 0 10px 18px; }
+.day-head {
+  position: sticky; top: var(--stick); z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 0 10px; background: var(--paper);
+}
+.day-head h2 { font-family: var(--display); font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.day-head h2::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 10px; background: var(--day); }
 .day-head p { font-size: 13px; color: var(--slate); margin-top: 3px; }
-.ambition { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--fog); font-size: 13px; font-weight: 600; }
+.day-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ambition { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border-radius: 9px; background: var(--fog); font-size: 13px; font-weight: 600; }
 .ambition-meter { display: inline-flex; gap: 2px; }
 .ambition-meter i { width: 5px; height: 12px; border-radius: 2px; background: #cfd2cb; }
 .ambition-meter i.on { background: var(--ink); }
-.day-free { color: var(--slate); font-size: 14px; margin-top: 14px; }
-
-.stops { margin-top: 14px; }
+.play { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; border-radius: 9px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 600; }
+.play.on { background: var(--hi); color: var(--ink); }
+@media (max-width: 999px) {
+  .day-tools { flex-wrap: nowrap; }
+  .play { width: 34px; padding: 0; justify-content: center; }
+  .play span { display: none; }
+}
+.day-free { color: var(--slate); font-size: 14px; padding: 2px 0 6px; }
 .day-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 0.08em; }
-.day-target { border-color: var(--ink); background: var(--hi-soft); }
-.stop { display: grid; grid-template-columns: 78px 44px 1fr auto; align-items: center; gap: 8px; padding: 10px 0; }
-.stop time { white-space: nowrap; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+.day-target { background: var(--hi-soft); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.day-target .day-head { background: var(--hi-soft); }
+
+/* a stop: its number (as on the map), photo, time and name */
+.stop {
+  display: grid; grid-template-columns: 28px 60px 1fr auto; align-items: center; gap: 12px;
+  margin: 0 -8px; padding: 8px; border-radius: 16px; cursor: pointer; scroll-margin: calc(var(--stick) + 84px) 0 calc(var(--nav-height) + 24px);
+  transition: background 0.15s;
+}
+.stop:hover { background: var(--fog); }
+.stop.on { background: var(--hi-soft); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.stop-n {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--day); color: #fff; font-family: var(--display); font-weight: 700; font-size: 13px;
+}
+.stop-photo { width: 60px; height: 60px; border-radius: 12px; object-fit: cover; background: var(--fog); }
 .stop-text { display: grid; min-width: 0; }
-.stop-text strong { font-weight: 600; line-height: 1.25; }
+.stop-text time { font-size: 12.5px; font-weight: 600; color: var(--slate); white-space: nowrap; }
+.stop-text strong { font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; }
 .stop-text span { font-size: 13px; color: var(--slate); }
-.hop { margin-left: 78px; padding: 5px 0 5px 12px; border-left: 2px dotted #c3c7bf; font-size: 12.5px; color: var(--slate); }
-
-.left { margin-top: 28px; max-width: 640px; }
-.left h2, .rules summary { font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
-.left ul { margin-top: 8px; }
-.left { border: 1.5px dashed #c3c7bf; border-radius: 18px; padding: 16px; }
-.left li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; }
-
-.rules { margin-top: 28px; max-width: 640px; }
-.rules summary { cursor: pointer; }
-.rules ol { list-style: decimal; padding-left: 22px; margin-top: 10px; display: grid; gap: 6px; color: var(--slate); }
-
-@media (min-width: 900px) {
-  .planning { padding: 32px 32px 64px; }
+/* the travel between two stops, drawn as the line that joins their numbers */
+.hop {
+  margin: -2px 0 -2px 13px; padding: 9px 0 9px 26px;
+  border-left: 2px solid color-mix(in srgb, var(--day) 38%, white);
+  font-size: 12.5px; font-weight: 500; color: var(--slate);
 }
 
-/* ---------- plan: moving, map, sharing ---------- */
-
-.plan-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.switch { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--fog); }
-.switch button { height: 34px; padding: 0 14px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--slate); }
-.switch button.on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(21, 23, 28, 0.14); }
-
-.stop-movable { cursor: grab; border-radius: 10px; }
+.stop-movable { cursor: grab; }
 .stop-movable:active { cursor: grabbing; }
-.stop.stop-movable { margin: 0 -8px; padding: 10px 8px; }
-.stop.stop-movable:hover { background: var(--fog); }
 .move {
   appearance: none; border: 0; background: var(--fog); color: var(--ink);
   height: 30px; width: 62px; padding: 0 10px; border-radius: 8px;
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center;
 }
-.stop.stop-movable:hover .move { background: var(--line); }
+.stop:hover .move, .stop.on .move { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line); }
 
-/* The map view. The map is the surface; the itinerary floats over it. */
-.planmap {
-  position: relative; margin-top: 18px; overflow: hidden;
-  height: calc(100dvh - var(--top-height) - var(--nav-height) - 268px); min-height: 380px;
-  border-radius: 22px; background: #eef0ec; isolation: isolate;
-}
+.left { margin-top: 22px; border: 1.5px dashed #c3c7bf; border-radius: 18px; padding: 16px; }
+.left h2, .rules summary { font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+.left ul { margin-top: 8px; }
+.left li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-radius: 10px; }
+.left .stop-text strong { font-family: var(--text); font-size: 15px; font-weight: 600; letter-spacing: 0; }
+
+.rules { margin-top: 28px; }
+.rules summary { cursor: pointer; }
+.rules ol { list-style: decimal; padding-left: 22px; margin-top: 10px; display: grid; gap: 6px; color: var(--slate); }
+
+/* the map */
+.planmap { position: relative; height: 100%; overflow: hidden; background: #eef0ec; isolation: isolate; }
 .planmap > .planmap-canvas { position: absolute; inset: 0; font-family: var(--text); }
 .planmap-loading { position: absolute; inset: 0; display: grid; place-content: center; grid-auto-flow: column; gap: 8px; align-items: center; color: var(--slate); font-weight: 600; }
 .planmap .maplibregl-ctrl-group { border-radius: 12px; box-shadow: 0 2px 10px rgba(21, 23, 28, 0.16); overflow: hidden; }
 .planmap .maplibregl-ctrl-bottom-right { z-index: 1; }
 
-/* pins: a numbered circle, with the stop's name beside it when one day is shown */
-.pin { display: flex; align-items: center; gap: 6px; cursor: pointer; transition: opacity 0.2s; }
+/* day buttons floating on the map */
+.daypick { position: absolute; z-index: 2; top: 10px; left: 0; right: 0; display: flex; gap: 6px; overflow-x: auto; padding: 2px 10px 6px; scrollbar-width: none; }
+.daypick button {
+  flex: none; height: 36px; padding: 0 14px; border-radius: 999px; background: #fff;
+  font-weight: 600; font-size: 14px; box-shadow: 0 1px 6px rgba(21, 23, 28, 0.18);
+}
+.daypick button.on { background: var(--ink); color: #fff; }
+.daypick .day-dot { margin-right: 6px; }
+
+/* pins: a numbered circle in the day's colour. The day in focus shows names too. */
+.pin { display: flex; align-items: center; gap: 6px; cursor: pointer; transition: opacity 0.25s; }
 .pin b {
   display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; flex: none;
   background: var(--pin); color: #fff; font-family: var(--display); font-weight: 700; font-size: 14px;
   border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(21, 23, 28, 0.35);
-  transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.6, 1);
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.6, 1);
 }
 .pin span {
   display: none; white-space: nowrap; padding: 4px 10px; border-radius: 999px;
   background: #fff; color: var(--ink); font-weight: 600; font-size: 13px;
   box-shadow: 0 2px 8px rgba(21, 23, 28, 0.2);
 }
-.pin-named span, .pin-active span, .pin:hover span { display: block; }
-.pin:hover, .pin-active { z-index: 3; }
-.pin-active b { transform: scale(1.3); }
+.pin-dim { opacity: 0.5; }
+.pin-dim b { transform: scale(0.7); }
+.pin-named span, .pin-active span, .pin-hover span, .pin:hover span { display: block; }
+.pin:hover, .pin-hover, .pin-active { z-index: 3; opacity: 1; }
+.pin-hover b, .pin:hover b { transform: scale(1.18); }
+.pin-active b { transform: scale(1.35); }
 .pin-active span { background: var(--ink); color: #fff; }
 
-/* the floating panel */
-.mappanel {
-  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0;
-  display: grid; gap: 8px; padding: 10px 0 12px;
-  background: linear-gradient(to top, rgba(255, 255, 255, 0.96) 62%, rgba(255, 255, 255, 0));
-}
-.daypick { display: flex; gap: 6px; overflow-x: auto; padding: 2px 12px; scrollbar-width: none; }
-.daypick button {
-  flex: none; height: 36px; padding: 0 14px; border-radius: 999px; background: #fff;
-  font-weight: 600; font-size: 14px; box-shadow: 0 1px 6px rgba(21, 23, 28, 0.16);
-}
-.daypick button.on { background: var(--ink); color: #fff; }
-.daypick .day-dot { margin-right: 6px; }
-.mappanel-sum { padding: 0 14px; font-size: 13px; font-weight: 600; color: var(--slate); }
-
-/* on a phone the stops are a row of cards you swipe through */
-.mapstops { display: flex; gap: 8px; overflow-x: auto; padding: 2px 12px 4px; scroll-snap-type: x mandatory; scrollbar-width: none; }
-.mapstops section, .mapstops ol, .mapstops li { display: contents; }
-.mapstops-day, .maphop { display: none; }
-.mapstop {
-  flex: none; scroll-snap-align: center; width: min(74vw, 280px);
-  display: flex; align-items: center; gap: 10px; padding: 12px; text-align: left;
-  border-radius: 16px; background: #fff; box-shadow: 0 2px 10px rgba(21, 23, 28, 0.14); border: 2px solid transparent;
-}
-.mapstop.on { border-color: var(--ink); }
-.mapstop b { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-family: var(--display); font-weight: 700; font-size: 13px; }
-.mapstop-text { display: grid; min-width: 0; }
-.mapstop-text strong { font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mapstop-text span { font-size: 13px; color: var(--slate); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* on a laptop the panel is a card on the left with the full list */
-@media (min-width: 900px) {
-  .planmap { height: calc(100dvh - var(--top-height) - 170px); min-height: 560px; }
-  .mappanel {
-    left: 16px; top: 16px; bottom: auto; right: auto; width: 360px; max-height: calc(100% - 32px);
-    display: flex; flex-direction: column; gap: 10px; padding: 14px 0 0;
-    background: #fff; border-radius: 18px; box-shadow: 0 6px 30px rgba(21, 23, 28, 0.18); overflow: hidden;
+/* laptop: timeline on the left, map filling the rest */
+@media (min-width: 1000px) {
+  .board {
+    --stick: var(--board-top);
+    display: grid; grid-template-columns: clamp(430px, 37vw, 580px) minmax(0, 1fr); grid-template-rows: auto 1fr;
   }
-  .daypick { flex-wrap: wrap; padding: 0 14px; }
-  .daypick button { background: var(--fog); box-shadow: none; height: 34px; padding: 0 12px; }
-  .mappanel-sum { padding: 0 16px; }
-  .mapstops { display: block; overflow-y: auto; padding: 0 8px 12px; scroll-snap-type: none; scrollbar-width: thin; }
-  .mapstops section, .mapstops ol, .mapstops li { display: block; }
-  .mapstops section + section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-  .mapstops-day { display: flex; align-items: baseline; justify-content: space-between; width: 100%; padding: 6px 8px; border-radius: 10px; text-align: left; }
-  .mapstops-day:hover { background: var(--fog); }
-  .mapstops-day strong { font-family: var(--display); font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
-  .mapstops-day span { font-size: 13px; color: var(--slate); }
-  .mapstop { width: 100%; box-shadow: none; padding: 8px; border-radius: 12px; border: 0; }
-  .mapstop:hover { background: var(--fog); }
-  .mapstop.on { background: var(--hi-soft); }
-  .maphop { display: block; margin-left: 21px; padding: 2px 0 2px 24px; border-left: 2px dotted #c3c7bf; font-size: 12px; color: var(--slate); }
+  .board-head { grid-column: 1; padding: 34px 32px 14px; }
+  .board-days { grid-column: 1; padding: 0 32px 72px; }
+  .board-map { grid-column: 2; grid-row: 1 / span 2; height: calc(100dvh - var(--board-top)); border-left: 1px solid var(--line); }
+  .daypick { top: 16px; padding: 2px 16px 6px; flex-wrap: wrap; }
+  .day-head { padding-top: 18px; }
 }
 
-.shared { max-width: 1240px; margin: 0 auto; padding: 22px 16px 64px; }
+.shared .board { --board-top: 0px; }
+.shared .board-days { padding-bottom: 64px; }
+.shared-empty { max-width: 640px; margin: 0 auto; padding: 22px 16px 64px; }
 .shared-head { display: grid; gap: 8px; justify-items: start; }
 .shared-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
-.shared-head h1 { font-family: var(--display); font-size: clamp(32px, 6vw, 48px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; margin-top: 18px; }
-.shared-head p { color: var(--slate); max-width: 60ch; }
-.shared-head .switch { margin-top: 10px; }
-@media (min-width: 900px) { .shared { padding: 32px 32px 80px; } }
+.shared-head h1 { font-family: var(--display); font-size: clamp(32px, 5vw, 46px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; margin-top: 14px; }
+.shared-head p { color: var(--slate); max-width: 46ch; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pin, .pin b, .stop { transition: none; }
+}
 
 /* ---------- photos ---------- */
 
@@ -665,8 +664,6 @@ button:disabled { cursor: default; }
 .card-photo { margin: -16px -16px 14px; aspect-ratio: 16 / 10; border-radius: 16.5px 16.5px 0 0; }
 .swipe-map .photo { position: absolute; inset: 0; }
 
-.stop-photo { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--fog); }
-.mapstop-photo { flex: none; margin-left: auto; width: 48px; height: 48px; border-radius: 10px; object-fit: cover; }
 
 /* ---------- checkout ---------- */
 

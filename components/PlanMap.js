@@ -1,38 +1,34 @@
 "use client";
 
-// The map view of the plan. The map fills the space; the itinerary floats
-// over it as a panel (a sheet of cards on a phone).
+// The live map beside the itinerary. It does not keep its own state: the
+// PlanBoard tells it which day is in focus and which stop is selected, and
+// the map moves its camera to match.
 //
-//   - Day buttons choose "All days" or one day. The camera glides to fit.
-//   - Each stop is a numbered pin in its day's colour, joined by a route line.
-//   - Clicking a stop in the panel flies to its pin; clicking a pin selects
-//     the stop in the panel.
+//   - Every stop is a numbered pin in its day's colour, joined by a route line.
+//   - The day in focus is drawn strong and named; other days fade back.
+//   - A selected stop gets a close, tilted view with 3D buildings.
 //
 // Drawn with the MapLibre library. All map labels are in English.
 
 import { useEffect, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { formatSpan, formatTime } from "@/lib/cards";
+import { formatTime } from "@/lib/cards";
 import { dayColor } from "@/lib/itinerary";
 import { MAP_STYLE, arc, prepareMap } from "@/lib/mapstyle";
 
-const AMBITION = { free: "Free day", light: "Light day", balanced: "Balanced day", packed: "Packed day" };
-
 const weekday = (day, length = "long") => day.date.toLocaleDateString("en-US", { weekday: length, timeZone: "UTC" });
-const monthDay = (day) => day.date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const located = (card) => card.lat != null && card.lng != null;
 
-export default function PlanMap({ days }) {
+export default function PlanMap({ days, focusDay, activeId, hoverId, onPickDay, onPickStop }) {
   const box = useRef(null);       // the <div> the map draws into
   const mapRef = useRef(null);    // the MapLibre map
   const libRef = useRef(null);    // the MapLibre library, once loaded
-  const markers = useRef({});     // card id -> its pin on the map
+  const pins = useRef({});        // card id -> { marker, day, card }
+  const pickStop = useRef(onPickStop);
   const [ready, setReady] = useState(false);
-  const [picked, setPicked] = useState(null);  // a day index, or null for all days
-  const [active, setActive] = useState(null);  // the selected stop's card id
 
-  const shownDays = days.filter((day) => day.stops.length > 0 && (picked === null || day.index === picked));
-  const pickedDay = picked === null ? null : days.find((day) => day.index === picked);
+  useEffect(() => { pickStop.current = onPickStop; });
+
   // Changes whenever the stops or their order change, so we know when to redraw.
   const signature = days.map((day) => day.stops.map((card) => card.id).join(",")).join("|");
 
@@ -60,13 +56,17 @@ export default function PlanMap({ days }) {
         map.addLayer({
           id: "routes-edge", type: "line", source: "routes",
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#ffffff", "line-width": 8, "line-opacity": ["get", "opacity"] },
+          paint: { "line-color": "#ffffff", "line-width": 8, "line-opacity": 0.5 },
         });
         map.addLayer({
           id: "routes-line", type: "line", source: "routes",
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": ["get", "color"], "line-width": 4.5, "line-opacity": ["get", "opacity"] },
+          paint: { "line-color": ["get", "color"], "line-width": 4.5, "line-opacity": 0.6 },
         });
+        // The map credit starts opened out, which covers a lot of a phone. Fold it to its "i" button.
+        const credit = box.current?.querySelector(".maplibregl-ctrl-attrib");
+        credit?.classList.remove("maplibregl-compact-show");
+        credit?.removeAttribute("open");
         mapRef.current = map;
         setReady(true);
       });
@@ -79,18 +79,16 @@ export default function PlanMap({ days }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ----- draw pins and routes, and move the camera, when the plan or the chosen day changes -----
+  // ----- draw the pins and route lines when the plan changes -----
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
     const maplibre = libRef.current;
 
-    // Pins.
-    Object.values(markers.current).forEach((marker) => marker.remove());
-    markers.current = {};
-    const bounds = new maplibre.LngLatBounds();
+    Object.values(pins.current).forEach((pin) => pin.marker.remove());
+    pins.current = {};
     const routes = [];
-    for (const day of shownDays) {
+    for (const day of days) {
       const stops = day.stops.filter(located);
       stops.forEach((card, i) => {
         const pin = document.createElement("button");
@@ -102,124 +100,83 @@ export default function PlanMap({ days }) {
         const name = document.createElement("span");
         name.textContent = card.name;
         pin.append(number, name);
-        pin.addEventListener("click", (event) => { event.stopPropagation(); select(card); });
-        markers.current[card.id] = new maplibre.Marker({ element: pin, anchor: "left", offset: [-15, 0] })
+        pin.addEventListener("click", (event) => { event.stopPropagation(); pickStop.current(card, "map"); });
+        const marker = new maplibre.Marker({ element: pin, anchor: "left", offset: [-15, 0] })
           .setLngLat([card.lng, card.lat])
           .addTo(map);
-        bounds.extend([card.lng, card.lat]);
+        pins.current[card.id] = { marker, day: day.index, card };
       });
       // One curved line from each stop to the next.
       for (let i = 1; i < stops.length; i++) {
         routes.push({
           type: "Feature",
-          properties: { color: dayColor(day.index), opacity: picked === null ? 0.55 : 0.95 },
+          properties: { color: dayColor(day.index), day: day.index },
           geometry: { type: "LineString", coordinates: arc([stops[i - 1].lng, stops[i - 1].lat], [stops[i].lng, stops[i].lat]) },
         });
       }
     }
     map.getSource("routes").setData({ type: "FeatureCollection", features: routes });
-
-    // Camera: fit everything shown, leaving room for the panel. One day is shown tilted.
-    if (!bounds.isEmpty()) {
-      const tilted = picked !== null;
-      const camera = map.cameraForBounds(bounds, { padding: panelPadding(), maxZoom: 14.5, bearing: tilted ? -14 : 0 });
-      map.easeTo({ ...camera, pitch: tilted ? 50 : 0, duration: 1400 });
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, signature, picked]);
+  }, [ready, signature]);
 
-  // ----- show which pin is selected, and name the pins when one day is shown -----
+  // ----- show which day is in focus and which stop is selected or pointed at -----
   useEffect(() => {
-    for (const [id, marker] of Object.entries(markers.current)) {
-      const pin = marker.getElement();
-      pin.classList.toggle("pin-named", picked !== null);
-      pin.classList.toggle("pin-active", id === active);
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    for (const [id, pin] of Object.entries(pins.current)) {
+      const element = pin.marker.getElement();
+      element.classList.toggle("pin-dim", focusDay !== null && pin.day !== focusDay);
+      element.classList.toggle("pin-named", pin.day === focusDay);
+      element.classList.toggle("pin-active", id === activeId);
+      element.classList.toggle("pin-hover", id === hoverId);
     }
-  }, [ready, signature, picked, active]);
+    const strongIfFocused = (strong, faint, all) =>
+      focusDay === null ? all : ["case", ["==", ["get", "day"], focusDay], strong, faint];
+    map.setPaintProperty("routes-line", "line-opacity", strongIfFocused(0.95, 0.16, 0.6));
+    map.setPaintProperty("routes-edge", "line-opacity", strongIfFocused(0.9, 0, 0.5));
+  }, [ready, signature, focusDay, activeId, hoverId]);
 
-  // Space to keep clear of the floating panel: on the left on a laptop, at the bottom on a phone.
-  function panelPadding() {
-    const wide = window.innerWidth >= 900;
-    return wide
-      ? { top: 70, bottom: 70, left: 440, right: 90 }
-      : { top: 80, bottom: 200, left: 50, right: 50 };
-  }
+  // ----- move the camera: to the selected stop, else to fit the day in focus, else the whole trip -----
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const wide = box.current.clientWidth >= 560;
+    const padding = wide ? { top: 96, bottom: 70, left: 70, right: 110 } : { top: 64, bottom: 36, left: 36, right: 64 };
 
-  // Selects a stop: highlights it and flies the camera to it.
-  function select(card) {
-    setActive(card.id);
-    mapRef.current?.flyTo({
-      center: [card.lng, card.lat],
-      zoom: Math.max(mapRef.current.getZoom(), 14.6),
-      pitch: 52,
-      padding: panelPadding(),
-      duration: 1300,
-    });
-    document.getElementById(`mapstop-${card.id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-  }
-
-  function pickDay(index) {
-    setActive(null);
-    setPicked(index);
-  }
+    const active = activeId && pins.current[activeId];
+    if (active) {
+      map.flyTo({
+        center: [active.card.lng, active.card.lat],
+        zoom: Math.max(map.getZoom(), 15),
+        pitch: 54, bearing: -18, duration: 1500, essential: true,
+      });
+      return;
+    }
+    const bounds = new libRef.current.LngLatBounds();
+    for (const pin of Object.values(pins.current)) {
+      if (focusDay === null || pin.day === focusDay) bounds.extend([pin.card.lng, pin.card.lat]);
+    }
+    if (bounds.isEmpty()) return;
+    const tilted = focusDay !== null;
+    const camera = map.cameraForBounds(bounds, { padding, maxZoom: 14.5, bearing: tilted ? -14 : 0 });
+    map.easeTo({ ...camera, pitch: tilted ? 46 : 0, duration: 1300, essential: true });
+     
+  }, [ready, signature, focusDay, activeId]);
 
   return (
     <div className="planmap">
       <div className="planmap-canvas" ref={box} />
       {!ready && <p className="planmap-loading">Loading the map <span className="dots"><i /><i /><i /></span></p>}
 
-      <aside className="mappanel">
-        <div className="daypick" role="group" aria-label="Days to show">
-          <button className={picked === null ? "on" : ""} onClick={() => pickDay(null)}>All days</button>
-          {days.filter((day) => day.stops.length > 0).map((day) => (
-            <button key={day.index} className={picked === day.index ? "on" : ""} onClick={() => pickDay(day.index)}>
-              <i className="day-dot" style={{ background: dayColor(day.index) }} />
-              {weekday(day, "short")}
-            </button>
-          ))}
-        </div>
-
-        {pickedDay && (
-          <p className="mappanel-sum">
-            {AMBITION[pickedDay.score]}, {pickedDay.stops.length} {pickedDay.stops.length === 1 ? "stop" : "stops"}
-            {pickedDay.travel > 0 && `, ${formatSpan(pickedDay.travel)} of travel`}
-          </p>
-        )}
-
-        <div className="mapstops">
-          {shownDays.map((day) => (
-            <section key={day.index}>
-              {picked === null && (
-                <button className="mapstops-day" onClick={() => pickDay(day.index)}>
-                  <strong>{weekday(day)}</strong>
-                  <span>{monthDay(day)}, {day.stops.length} {day.stops.length === 1 ? "stop" : "stops"}</span>
-                </button>
-              )}
-              <ol>
-                {day.stops.map((card, i) => (
-                  <li key={card.id}>
-                    {i > 0 && <p className="maphop">{formatSpan(card.travel_min)}</p>}
-                    <button
-                      id={`mapstop-${card.id}`}
-                      className={active === card.id ? "mapstop on" : "mapstop"}
-                      onClick={() => select(card)}
-                      disabled={!located(card)}
-                    >
-                      <b style={{ background: dayColor(day.index) }}>{i + 1}</b>
-                      <span className="mapstop-text">
-                        <strong>{card.name}</strong>
-                        <span>{formatTime(card.start_min)}, {[card.area, formatSpan(card.duration_min)].filter(Boolean).join(", ")}</span>
-                      </span>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {card.image_url && <img className="mapstop-photo" src={card.image_url} alt="" loading="lazy" />}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ))}
-        </div>
-      </aside>
+      <div className="daypick" role="group" aria-label="Jump to a day">
+        <button className={focusDay === null ? "on" : ""} onClick={() => onPickDay(null)}>Whole trip</button>
+        {days.filter((day) => day.stops.length > 0).map((day) => (
+          <button key={day.index} className={focusDay === day.index ? "on" : ""} onClick={() => onPickDay(day.index)}>
+            <i className="day-dot" style={{ background: dayColor(day.index) }} />
+            {weekday(day, "short")}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
