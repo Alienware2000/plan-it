@@ -18,7 +18,7 @@ For the local database, `supabase status` prints the two values `.env.local`
 needs: the API URL goes in `SUPABASE_URL`, the service role key in
 `SUPABASE_SERVICE_KEY`.
 
-Without `LLM_API_KEY` the app still works: a message becomes one card named
+Without `ANTHROPIC_API_KEY` the app still works: a message becomes one card named
 after the raw text. With it, the model reads the message and fills the card in.
 
 ## Where things are
@@ -34,7 +34,7 @@ after the raw text. With it, the model reads the message and fills the card in.
       VoteDeck.js         swipe to vote
     lib/                  logic with no interface
       ideas.js            createCardsFromMessage: the one door every idea comes through
-      llm.js              the only file that talks to a language model
+      llm.js              the only file that talks to Claude (Anthropic SDK)
       places.js           Google Places lookup (optional)
       links.js            reading pasted links
       db.js               every database read and write
