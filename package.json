@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "seed": "node --env-file=.env.local scripts/seed.mjs"
+    "seed": "node --env-file=.env.local scripts/seed.mjs",
+    "seed:live": "node --env-file=.env.production.local scripts/seed.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
