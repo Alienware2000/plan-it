@@ -517,6 +517,8 @@ button:disabled { cursor: default; }
 .day-free { color: var(--slate); font-size: 14px; margin-top: 14px; }
 
 .stops { margin-top: 14px; }
+.day-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 0.08em; }
+.day-target { border-color: var(--ink); background: var(--hi-soft); }
 .stop { display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 8px; padding: 10px 0; }
 .stop time { white-space: nowrap; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
 .stop-text { display: grid; min-width: 0; }
@@ -527,9 +529,8 @@ button:disabled { cursor: default; }
 .left { margin-top: 28px; max-width: 640px; }
 .left h2, .rules summary { font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
 .left ul { margin-top: 8px; }
-.left li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.left li strong { font-weight: 600; }
-.left li span { color: var(--slate); font-size: 14px; text-align: right; }
+.left { border: 1.5px dashed #c3c7bf; border-radius: 18px; padding: 16px; }
+.left li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; }
 
 .rules { margin-top: 28px; max-width: 640px; }
 .rules summary { cursor: pointer; }
@@ -538,3 +539,42 @@ button:disabled { cursor: default; }
 @media (min-width: 900px) {
   .planning { padding: 32px 32px 64px; }
 }
+
+/* ---------- plan: moving, map, sharing ---------- */
+
+.plan-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.switch { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--fog); }
+.switch button { height: 34px; padding: 0 14px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--slate); }
+.switch button.on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(21, 23, 28, 0.14); }
+
+.stop-movable { cursor: grab; border-radius: 10px; }
+.stop-movable:active { cursor: grabbing; }
+.stop.stop-movable { margin: 0 -8px; padding: 10px 8px; }
+.stop.stop-movable:hover { background: var(--fog); }
+.move {
+  appearance: none; border: 0; background: var(--fog); color: var(--ink);
+  height: 30px; width: 62px; padding: 0 10px; border-radius: 8px;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center;
+}
+.stop.stop-movable:hover .move { background: var(--line); }
+
+.planmap { margin-top: 22px; }
+.planmap-box { height: min(62vh, 620px); min-height: 380px; border-radius: 18px; border: 1.5px solid var(--line); overflow: hidden; z-index: 0; }
+.planmap-box .leaflet-tile-pane { filter: saturate(0.25) contrast(0.95) brightness(1.04); }
+.planmap-box .leaflet-container, .planmap-box { font-family: var(--text); }
+.planmap-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 14px; font-weight: 600; }
+.pin {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  color: #fff; font-family: var(--display); font-weight: 700; font-size: 13px;
+  border: 2px solid #fff; box-shadow: 0 1px 5px rgba(21, 23, 28, 0.35);
+}
+.pin-label { display: grid; gap: 2px; font-size: 14px; }
+.pin-label span { color: var(--slate); font-size: 13px; }
+
+.shared { max-width: 1240px; margin: 0 auto; padding: 22px 16px 64px; }
+.shared-head { display: grid; gap: 8px; justify-items: start; }
+.shared-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -0.03em; }
+.shared-head h1 { font-family: var(--display); font-size: clamp(32px, 6vw, 48px); font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; margin-top: 18px; }
+.shared-head p { color: var(--slate); max-width: 60ch; }
+.shared-head .switch { margin-top: 10px; }
+@media (min-width: 900px) { .shared { padding: 32px 32px 80px; } }

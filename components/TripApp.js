@@ -280,7 +280,7 @@ export default function TripApp({ tripId }) {
         </main>
 
         <main className="planning">
-          <PlanView trip={trip} cards={cards} onGenerated={refresh} onOpenVote={() => go("vote")} />
+          <PlanView trip={trip} cards={cards} onChanged={refresh} onOpenVote={() => go("vote")} />
         </main>
       </div>
 
