@@ -24,12 +24,13 @@ export default async function Home() {
     <div className="home grain">
       <div className="home-in">
       <header className="home-top">
-        <span className="wordmark"><img src="/logo.png" alt="" width="32" height="32" />PLAN-IT</span>
+        <span className="wordmark"><img src="/logo.png" alt="" width="32" height="32" /><span>plan-it</span></span>
         <DemoButton />
       </header>
       <main className="home-main">
         <section className="home-pitch">
-          <h1 className="display-xl">Get the trip out of the group chat.</h1>
+          <p className="tagline">Take the trip out of the groupchat</p>
+          <h1 className="display-xl">Turn the chat into a plan everyone voted for.</h1>
           <p>
             Friends send places, links and screenshots. Each one becomes a card,
             the group votes, and PLAN-IT drafts days you can actually pull off.

@@ -13,39 +13,33 @@ Calm and clean, like the slides: an off-white page, white cards, bold dark type,
 5. Every default is a decision. Never ship a library default unstyled.
 6. Feedback at the point of action. Buttons answer. Toasts are for async results and undo only.
 
-## Brand
-The name is written PLAN-IT, in capitals, bold, next to the logo (public/logo.png: a globe inside a chat bubble on a dark green square).
-Tagline: "Out of the chat, into the world."
+## Brand (from the team's brand sheet)
+Logo: public/logo.png, a globe inside a chat bubble, white on Forest. The wordmark is lowercase "plan-it" in League Spartan bold.
+In sentences the name is written PLAN-IT. Tagline: "Take the trip out of the groupchat", in Zilla Slab capitals.
+The top of every page is a Forest band with the white logo (the brand poster is white on Forest). The home page is all Forest with the import card in white.
 
 ## Color (light mode only; color-scheme: light)
---bg: #F6F6F2          page
---surface: #FFFFFF     cards, sheets
---sunk: #ECEDE7        inputs, placeholders, empty blocks
---ink: #141A17         primary text
---ink-2: #55605A       secondary text
---ink-3: #7C857F       metadata only, 13px and up, never body
---hairline: rgba(20,26,23,0.09)
---forest: #1E3B2C      the brand green: primary button, selected tab, selected chip
---marigold: #D9822B    orange: highlights, new-item ring, an idea being tried on the map
---petal: #C2577A       rose accents
---dusk: #2B3A6E        navy: links, focus ring, map route
---clover: #2E7D57      like, success
---cherry: #E4493B      pass, destructive, errors
-Tints for calendar blocks: #FBEFD9, #F7E1E8, #E2E5F1, #E3EBE5, #FBE3E0.
-(The variable names marigold, petal and dusk are from the first design; the values are the slide colors.)
-Orange is an accent, not a fill for every button. The primary button is forest green.
-Never: purple, violet, gradient fills on UI, emoji, colored stripes down the side of a card.
+Forest #0F3D2A      buttons, selected things, the top band
+Stone #F0EEE9       page background
+White #FFFFFF       cards, sheets
+Mint #DCF3E2        your own messages, soft green tint
+Ink #1A1A1A         text
+Night sky #1E2A4F, Dusk #2C3C68 (links, focus ring, map route), Lantern #E2483D (pass, errors),
+Moon #F4E3C1 (warm tint), Lamplight #CD974E (highlights, drop targets), Alley #2F1E23.
+Day colors on the map and calendar come from these accents. Never: purple, gradients on UI, emoji, colored stripes down the side of a card.
 
 ## Type
-One typeface: Inter, loaded with next/font/google. Headings are Inter in bold.
-display-xl  Inter 700, 56/60, -0.02em   (landing, share page hero)
-display     Inter 700, 36/40, -0.015em  (trip title, page titles)
-title       Inter 700, 24/30, -0.01em   (day headers, sheet titles)
-heading     Inter 600, 18/24, -0.01em
-body        Inter 400, 16/24
-body-sm     Inter 400, 14/20
-label       Inter 600, 13/16
-eyebrow     Inter 600, 11/14, +0.08em, uppercase, at most one per screen
+League Spartan (bold): logo and big headings, 18px and up.
+DM Sans: all other text, buttons, labels.
+Zilla Slab (medium, capitals, wide spacing): tagline and small labels only, used sparingly.
+display-xl  League Spartan 700, 56/60, -0.02em   (landing, share page hero)
+display     League Spartan 700, 36/40, -0.015em  (trip title, page titles)
+title       League Spartan 700, 24/30, -0.01em   (day headers, sheet titles)
+heading     DM Sans 600, 18/24, -0.01em
+body        DM Sans 400, 16/24
+body-sm     DM Sans 400, 14/20
+label       DM Sans 600, 13/16
+eyebrow     DM Sans 600, 11/14, +0.08em, uppercase, at most one per screen
 Numbers: font-variant-numeric: tabular-nums wherever counts, times or prices change.
 Bold type only at 18px and up. Never bold display type inside calendar blocks or chips.
 
@@ -64,7 +58,7 @@ Use shadow and the hairline, not solid borders. Only floating things get shadow.
 Translucent blur only on the floating nav pill and map controls.
 
 ## Components
-Button primary: ink background, white text, pill, 48px tall, Inter 600 15px, :active scale(.97) 140ms.
+Button primary: ink background, white text, pill, 48px tall, DM Sans 600 15px, :active scale(.97) 140ms.
 Button secondary: white background, ink text, e1. Ghost: no background, ink-2 text.
 Activity Card: 4:5 photo (radius 14) at the top of a 20-radius card. Name in heading. Area in body-sm ink-2.
   At most two chips (budget, duration). "from Maya" with avatar at the bottom. Like count as a small number
@@ -122,7 +116,7 @@ Key moments:
 Do not animate: tab switches, filters, sorting, typing, route changes, calendar navigation, hover on dense lists.
 
 ## Do not
-Left-border accent stripes. Gradient text. Purple. Inter, Geist or Instrument Serif. Untouched shadcn defaults.
+Left-border accent stripes. Gradient text. Purple. DM Sans, Geist or Instrument Serif. Untouched shadcn defaults.
 Emoji as icons. Sparkle icons for AI. Glass on content. Shadows on flat sections. More than two chips per card.
 Centered app layouts (center only empty states and the vote card). Shimmer skeletons. Yellow pills as the
 default button. Filler words like "seamless", "unlock your", "elevate".

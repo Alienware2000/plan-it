@@ -62,7 +62,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
         map.addLayer({
           id: "routes-line", type: "line", source: "routes",
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#2B3A6E", "line-width": 3.5, "line-opacity": 0.6 },
+          paint: { "line-color": "#2C3C68", "line-width": 3.5, "line-opacity": 0.6 },
         });
         // The map credit starts opened out, which covers a lot of a phone. Fold it to its "i" button.
         const credit = box.current?.querySelector(".maplibregl-ctrl-attrib");
@@ -165,7 +165,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     if (!ready || !map) return;
     if (!map.getSource("try")) {
       map.addSource("try", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({ id: "try-line", type: "line", source: "try", layout: { "line-cap": "round" }, paint: { "line-color": "#D9822B", "line-width": 3, "line-dasharray": [0.5, 2] } });
+      map.addLayer({ id: "try-line", type: "line", source: "try", layout: { "line-cap": "round" }, paint: { "line-color": "#0F3D2A", "line-width": 3, "line-dasharray": [0.5, 2] } });
     }
     const line = trying && closest
       ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[trying.lng, trying.lat], [closest.stop.lng, closest.stop.lat]] } }]

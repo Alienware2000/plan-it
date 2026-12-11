@@ -253,7 +253,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
   return (
     <div className={`trip view-${view}`}>
       <header className="top">
-        <Link href="/" className="wordmark"><img src="/logo.png" alt="" width="32" height="32" />PLAN-IT</Link>
+        <Link href="/" className="wordmark" aria-label="PLAN-IT home"><img src="/logo.png" alt="" width="32" height="32" /><span>plan-it</span></Link>
         <div className="top-trip">
           <strong>{trip.name}</strong>
           <span>{trip.destination}, {formatDates(trip.start_date, trip.end_date)}</span>
