@@ -286,8 +286,8 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
                 <b>{canEdit ? `${s.member} suggests:` : "You suggested:"}</b> {s.text}.
                 {!canEdit && ` Waiting for ${organizer}.`}
               </span>
-              {canEdit && <button className="btn" onClick={() => accept(s)}>Accept</button>}
-              <button className="btn-quiet" onClick={() => dismiss(s)}>{canEdit ? "Dismiss" : "Take back"}</button>
+              {canEdit && <button className="btn" onClick={() => accept(s)}>Approve</button>}
+              <button className="btn-quiet" onClick={() => dismiss(s)}>{canEdit ? "Decline" : "Take back"}</button>
             </li>
           ))}
         </ul>

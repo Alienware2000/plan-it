@@ -270,6 +270,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
             {toVote > 0 && <b className="badge">{toVote}</b>}
           </button>
           <button className={view === "plan" ? "tab on" : "tab"} onClick={() => go("plan")}>
+            {isOrganizer && (trip.suggestions || []).length > 0 && <b className="badge" title="Suggestions waiting for you">{trip.suggestions.length}</b>}
             <CalendarIcon size={20} /><span>Plan</span>
           </button>
         </nav>

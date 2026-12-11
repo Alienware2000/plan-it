@@ -1193,3 +1193,8 @@ button:disabled { cursor: default; }
 .home-form { color: var(--ink); border-radius: 24px; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.55); }
 .home :focus-visible { outline-color: var(--mint); }
 .home-form :focus-visible { outline-color: var(--dusk); }
+.wordmark { white-space: nowrap; }
+.home .wordmark img, .top .wordmark img { width: 40px; height: 40px; margin: -4px -2px -4px -6px; }   /* on Forest the logo's square disappears, so the mark is drawn larger */
+.next { background: var(--surface); box-shadow: 0 1px 0 var(--hairline); }
+.next-role { background: var(--mint); color: var(--forest); box-shadow: none; }
+@media (max-width: 520px) { .tagline { font-size: 12px; letter-spacing: 0.1em; white-space: nowrap; } }
