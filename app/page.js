@@ -2,8 +2,24 @@
 
 import Link from "next/link";
 import CreateTripForm from "@/components/CreateTripForm";
+import PhotoFan from "@/components/PhotoFan";
+import { listCards } from "@/lib/db";
 
-export default function Home() {
+export const dynamic = "force-dynamic"; // the photos come from the demo trip as it is now
+
+// The demo trip's most liked places, for the photos on this page.
+// If the demo trip is not there, the page simply has no photos.
+async function demoPhotos() {
+  try {
+    const cards = await listCards("tokyo");
+    return cards.sort((a, b) => b.likes.length - a.likes.length);
+  } catch {
+    return [];
+  }
+}
+
+export default async function Home() {
+  const photos = await demoPhotos();
   return (
     <div className="home grain">
       <div className="home-in">
@@ -23,6 +39,7 @@ export default function Home() {
             <li><b>Vote</b> Friends swipe on their phones, no account needed.</li>
             <li><b>Plan</b> The most liked ideas become a day-by-day itinerary.</li>
           </ol>
+          <PhotoFan cards={photos} />
         </section>
         <section className="home-form" aria-label="Start a trip">
           <h2>Start a trip</h2>

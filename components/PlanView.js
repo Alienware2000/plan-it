@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { formatTime } from "@/lib/cards";
 import { countDays, daysFromCards } from "@/lib/itinerary";
 import { LinkIcon } from "./Icons";
+import PhotoFan from "./PhotoFan";
 import PlanBoard from "./PlanBoard";
 
 const STAGES = ["Grouping by neighborhood…", "Checking opening hours…", "Timing each day…"];
@@ -79,6 +80,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
   if (!trip.planned_at) {
     return (
       <div className="plan-start">
+        <PhotoFan cards={[...cards].sort((a, b) => b.likes.length - a.likes.length)} />
         <h1>Ready when the votes are in</h1>
         <p>
           Plan-It takes the ideas the group liked most, puts places that are near each other

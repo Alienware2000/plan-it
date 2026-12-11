@@ -59,6 +59,8 @@ body {
 }
 
 h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
 ul, ol { list-style: none; }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -112,6 +114,19 @@ button:disabled { cursor: default; }
 @keyframes dot { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
 
 .form-error { color: var(--cherry); font-weight: 600; font-size: 14px; line-height: 20px; }
+
+/* a fan of place photos, like prints laid on a table */
+.fan { display: flex; align-items: flex-start; padding: 12px 0 20px 6px; }
+.fan img {
+  width: 27%; max-width: 150px; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 14px;
+  background: var(--sunk); box-shadow: 0 0 0 4px #fff, var(--e2);
+}
+.fan img + img { margin-left: -14px; }
+.fan img:nth-child(1) { rotate: -5deg; }
+.fan img:nth-child(2) { rotate: 3deg; translate: 0 10px; }
+.fan img:nth-child(3) { rotate: -2deg; }
+.fan img:nth-child(4) { rotate: 6deg; translate: 0 8px; }
+.home-pitch .fan { margin-top: 32px; }
 
 /* ---------- home page ---------- */
 
@@ -307,10 +322,10 @@ button:disabled { cursor: default; }
 
 @media (min-width: 900px) {
   .wanted-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-left: 0; margin-right: 0; padding: 0; overflow: visible; }
-  .wanted-item { width: auto; max-width: none; }
+  .wanted-item { width: auto; max-width: none; aspect-ratio: auto; height: clamp(200px, 20vw, 280px); }
   .chips { margin: -4px 0; padding: 8px 0; flex-wrap: wrap; overflow: visible; }
   .sort { display: flex; }
-  .grid { columns: 220px 4; column-gap: 16px; }
+  .grid { columns: 220px; column-gap: 16px; }
   .grid > * { margin-bottom: 16px; }
 }
 
@@ -677,6 +692,32 @@ button:disabled { cursor: default; }
 .unlock div { display: grid; gap: 2px; min-width: 0; flex: 1 1 200px; }
 .unlock strong { font-size: 16px; line-height: 24px; font-weight: 600; }
 .unlock span { color: var(--ink-2); font-size: 14px; line-height: 20px; }
+
+/* ---------- phone, tablet and mouse details ---------- */
+
+/* narrow phone cards: slightly smaller names, shorter notes */
+@media (max-width: 599px) {
+  .card-name { font-size: 16px; line-height: 22px; }
+  .card-note { -webkit-line-clamp: 2; }
+  .card-by .avatar { display: none; }
+}
+
+/* tablet: three columns of cards, and a tab pill that does not stretch */
+@media (min-width: 600px) and (max-width: 899px) {
+  .grid { columns: 3; }
+  .wanted-item { width: 42%; }
+  .tabs { left: 50%; right: auto; width: 420px; margin-left: -210px; }
+  .home-form { max-width: 520px; }
+}
+
+/* a mouse gets quiet hover feedback on the things it can press */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) { background: #33302C; }
+  .btn-quiet:hover:not(:disabled), .move:hover { box-shadow: var(--e1), 0 0 0 1px rgba(28, 25, 23, 0.1); }
+  .tab:hover { color: var(--ink); }
+  .chip:not(.on):hover, .me:hover, .icon-btn:hover, .play:hover { background: rgba(28, 25, 23, 0.07); color: var(--ink); }
+  .like:hover { color: var(--clover); }
+}
 
 /* ---------- less motion ---------- */
 
