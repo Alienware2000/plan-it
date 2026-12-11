@@ -970,3 +970,36 @@ button:disabled { cursor: default; }
   .cal-step button, .cal-play { width: 36px; height: 36px; }
 }
 @media (min-width: 1000px) and (max-width: 1500px) { .panes legend { display: none; } .panes label { padding: 0 10px 0 8px; } }
+
+/* ---------- later calendar refinements ---------- */
+/* A toast with an Undo button. */
+.toast-act { display: inline-flex; align-items: center; gap: 12px; padding: 6px 6px 6px 20px; overflow: visible; }
+.toast-act span { overflow: hidden; text-overflow: ellipsis; }
+.toast-act button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 600; font-size: 14px; }
+@media (hover: hover) and (pointer: fine) { .toast-act button:hover { background: rgba(255, 255, 255, 0.26); } }
+
+/* Travel labels, large enough to read on a projector. */
+.cal-hop-text { height: 18px; line-height: 18px; font-size: 12px; padding: 0 8px; }
+.cal-one .cal-hop-text { height: 20px; line-height: 20px; font-size: 13px; padding: 0 10px; }
+.cal-block em { font-style: normal; color: var(--ink-2); }
+.cal:not(.cal-one) .cal-block em { display: none; }
+
+/* The grip at the bottom of a block, for making a visit longer or shorter. */
+.board-cal .fc-event-resizer-end { height: 10px; bottom: 0; cursor: ns-resize; }
+@media (hover: hover) and (pointer: fine) {
+  .board-cal .cal-stop:hover .fc-event-resizer-end::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 24px; height: 3px; margin-left: -12px; border-radius: 2px; background: rgba(28, 25, 23, 0.28); }
+}
+
+/* Without the list, the heading is one compact row above the views. */
+@media (min-width: 1000px) {
+  .views-mc .board-head, .views-m .board-head, .views-c .board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-top: 16px; padding-bottom: 16px; }
+  .views-mc .plan-head, .views-m .plan-head, .views-c .plan-head { display: flex; align-items: center; gap: 20px; flex: 1; min-width: 0; margin: 0; }
+  .views-mc .plan-head h1, .views-m .plan-head h1, .views-c .plan-head h1 { font-size: 28px; line-height: 32px; white-space: nowrap; }
+  .views-mc .plan-head p, .views-m .plan-head p, .views-c .plan-head p { display: none; }
+  .views-mc .plan-actions, .views-m .plan-actions, .views-c .plan-actions { display: flex; flex-direction: row; gap: 8px; margin: 0; }
+  .views-mc .unlock, .views-m .unlock, .views-c .unlock { flex: 1 1 100%; margin: 0; padding: 8px 8px 8px 20px; }
+  .views-mc .unlock strong, .views-m .unlock strong, .views-c .unlock strong { font-size: 14px; line-height: 20px; }
+  .views-mc .panes, .views-m .panes, .views-c .panes { margin-top: 0; order: 2; }
+  .views-mc .plan-head, .views-m .plan-head, .views-c .plan-head { order: 1; }
+  .views-mc .unlock, .views-m .unlock, .views-c .unlock, .views-mc .form-error { order: 3; }
+}

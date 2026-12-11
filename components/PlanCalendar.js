@@ -8,7 +8,9 @@
 // The whole day fits the height of the screen, so the calendar never scrolls.
 //
 // Between two blocks a small label says how long the trip between them takes.
-// Play visits the stops of the days showing, one by one, on the map.
+// Play visits every stop from the first day showing to the end of the trip,
+// one by one, on the map; the calendar follows along.
+// Dragging the bottom edge of a block makes the visit longer or shorter.
 //
 // Dragging a block to another time or day asks the planner to move the stop
 // there (onMoveTo). If the planner says no, the block goes back.
@@ -41,7 +43,7 @@ const Arrow = ({ back }) => (
   </svg>
 );
 
-export default function PlanCalendar({ days, activeId, focusDay, onShowDay, playing, onPlay, onStopPlaying, onPickStop, onHover, onMoveTo, onMove }) {
+export default function PlanCalendar({ days, activeId, focusDay, onShowDay, playing, onPlay, onStopPlaying, onPickStop, onHover, onMoveTo, onMove, onResize }) {
   const cards = days.flatMap((day) => day.stops);
   const first = days[0].date;
   const calendar = useRef(null);
@@ -85,7 +87,7 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
 
   // The blocks. They are rebuilt only when the plan itself changes, so the
   // page's regular refresh does not interrupt a drag.
-  const planKey = cards.map((card) => `${card.id}:${card.day_index}:${card.start_min}:${card.duration_min}:${card.travel_min}`).join("|");
+  const planKey = cards.map((card) => `${card.id}:${card.day_index}:${card.start_min}:${card.duration_min}:${card.travel_min}:${card.pinned_min}`).join("|");
   const events = useMemo(() => {
     const list = [];
     for (const day of days) {
@@ -113,6 +115,7 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
             span: `${formatTime(card.start_min)} to ${formatTime(card.start_min + card.duration_min)}`,
             area: card.area,
             photo: card.image_url,
+            pinned: card.pinned_min != null && card.pinned_min === card.start_min,
           },
           // A visit under an hour only has room for its name; under an hour and a half, one line of it.
           classNames: ["cal-stop", card.duration_min < 60 && "cal-short", card.duration_min < 90 && "cal-mid", card.id === activeId && "on"].filter(Boolean),
@@ -135,6 +138,13 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
   function place(date) {
     const midnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
     return [Math.round((midnight - first.getTime()) / 86400000), date.getUTCHours() * 60 + date.getUTCMinutes()];
+  }
+
+  // The bottom edge of a block was dragged: the visit is longer or shorter.
+  async function stretched(info) {
+    const minutes = Math.round((info.event.end - info.event.start) / 60000);
+    const worked = await onResize(info.event.id, minutes);
+    if (!worked) info.revert();
   }
 
   // An idea was dragged in from the Ideas column.
@@ -173,12 +183,12 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
             <button type="button" className={span > 1 ? "on" : ""} aria-pressed={span > 1} onClick={() => show(most, start)}>{most} days</button>
           </div>
         )}
-        {onPlay && stopCount > 1 && (
+        {onPlay && cards.length > 1 && (
           <button
             type="button"
             className={isPlaying ? "cal-play on" : "cal-play"}
-            aria-label={isPlaying ? "Stop playing" : "Play these days on the map"}
-            onClick={() => (isPlaying ? onStopPlaying() : onPlay(days.slice(start, start + span)))}
+            aria-label={isPlaying ? "Stop playing" : "Play the trip on the map from this day"}
+            onClick={() => (isPlaying ? onStopPlaying() : onPlay(days.slice(start)))}
           >
             {isPlaying ? <><StopIcon size={16} /> Stop</> : <><PlayIcon size={16} /> Play</>}
           </button>
@@ -225,7 +235,7 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
           <i style={{ background: info.event.extendedProps.dot }} />
           <span className="cal-words">
             <b>{info.event.title}</b>
-            <time>{info.event.extendedProps.span}</time>
+            <time>{info.event.extendedProps.span}{info.event.extendedProps.pinned && <em> · set by you</em>}</time>
             {info.event.extendedProps.area && <small>{info.event.extendedProps.area}</small>}
           </span>
           {info.event.extendedProps.photo
@@ -236,7 +246,8 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
       slotEventOverlap={false}
       events={events}
       editable={Boolean(onMoveTo)}
-      eventDurationEditable={false}
+      eventDurationEditable={Boolean(onResize)}
+      eventResize={stretched}
       eventDrop={dropped}
       droppable={Boolean(onMoveTo)}
       drop={arrived}

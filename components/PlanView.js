@@ -4,10 +4,10 @@
 // result as a timeline beside a live map (see PlanBoard). Stops can be moved
 // between days, and the finished plan shared with a read-only link.
 
-import { useEffect, useState } from "react";
-import { formatTime } from "@/lib/cards";
+import { useEffect, useRef, useState } from "react";
+import { formatSpan, formatTime } from "@/lib/cards";
 import { countDays, daysFromCards } from "@/lib/itinerary";
-import { LinkIcon } from "./Icons";
+import { LinkIcon, UndoIcon } from "./Icons";
 import PhotoFan from "./PhotoFan";
 import PlanBoard from "./PlanBoard";
 
@@ -18,7 +18,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
   const [stage, setStage] = useState(0);      // which step of the build to name on the button
   const [fresh, setFresh] = useState(false);  // true just after a build, so the days animate in
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");   // short message after a move
+  const [notice, setNotice] = useState(null);   // short message after a change: { text, undo }
   const [copied, setCopied] = useState(false);
 
   async function generate() {
@@ -45,27 +45,57 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
     return () => { clearInterval(timer); setStage(0); };
   }, [building]);
 
+  // Shows a short message. `undo` (optional) is a function that takes the change back.
+  const noticeTimer = useRef(null);
+  function say(text, undo = null) {
+    clearTimeout(noticeTimer.current);
+    setNotice({ text, undo });
+    noticeTimer.current = setTimeout(() => setNotice(null), undo ? 8000 : 5000);
+  }
+
+  // Sends one change to the plan and refreshes. Throws with the reason if it is refused.
+  async function send(body) {
+    const response = await fetch(`/api/trips/${trip.id}/move`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    await onChanged();
+    return result;
+  }
+
+  // How to put a card back where it was before a change.
+  function undoFor(card) {
+    const back = card.status === "scheduled"
+      ? { cardId: card.id, dayIndex: card.day_index, atMinute: card.start_min }
+      : { cardId: card.id, dayIndex: null };
+    return async () => {
+      try {
+        await send(back);
+        // A stop that was not pinned before should not be pinned by the undo.
+        if (card.status === "scheduled" && card.pinned_min == null) await send({ cardId: card.id, unpin: true });
+        say(`${card.name} is back where it was.`);
+      } catch (problem) {
+        say(problem.message || "That could not be undone.");
+      }
+    };
+  }
+
   // Moves a card to another day (dayIndex) or back to the bank (null).
   async function move(cardId, dayIndex) {
     const card = cards.find((c) => c.id === cardId);
     if (!card || (card.status === "scheduled" ? card.day_index : null) === dayIndex) return;
-    setNotice("Moving " + card.name);
+    say("Moving " + card.name);
     try {
-      const response = await fetch(`/api/trips/${trip.id}/move`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cardId, dayIndex }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      await onChanged();
-      if (dayIndex === null) setNotice(`${card.name} is back in the bank`);
-      else if (card.status === "scheduled") setNotice(`${card.name} moved. Both days were re-timed.`);
-      else setNotice(`${card.name} added to the plan. That day was re-timed.`);
+      await send({ cardId, dayIndex });
+      if (dayIndex === null) say(`${card.name} is back in the bank.`, undoFor(card));
+      else if (card.status === "scheduled") say(`${card.name} moved. Both days were re-timed.`, undoFor(card));
+      else say(`${card.name} added to the plan. That day was re-timed.`, undoFor(card));
     } catch (problem) {
-      setNotice(problem.message || "That move did not work. Try again.");
+      say(problem.message || "That move did not work. Try again.");
     }
-    setTimeout(() => setNotice(""), 5000);
   }
 
   // Moves a stop to a day and time, from a drag on the calendar.
@@ -73,27 +103,40 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
   async function moveTo(cardId, dayIndex, atMinute) {
     const card = cards.find((c) => c.id === cardId);
     if (!card) return false;
-    let worked = false;
     try {
-      const response = await fetch(`/api/trips/${trip.id}/move`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cardId, dayIndex, atMinute }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      await onChanged();
-      worked = true;
-      setNotice(
+      const result = await send({ cardId, dayIndex, atMinute });
+      say(
         result.start === atMinute
-          ? `${card.name} now starts at ${formatTime(result.start)}. The day was re-timed.`
-          : `${card.name} starts at ${formatTime(result.start)}, the closest time that works. The day was re-timed.`
+          ? `${card.name} now starts at ${formatTime(result.start)}.`
+          : `${card.name} starts at ${formatTime(result.start)}, the closest time that works.`,
+        undoFor(card)
       );
+      return true;
     } catch (problem) {
-      setNotice(problem.message || "That move did not work. Try again.");
+      say(problem.message || "That move did not work. Try again.");
+      return false;
     }
-    setTimeout(() => setNotice(""), 5000);
-    return worked;
+  }
+
+  // Makes a visit longer or shorter, from dragging the bottom of a calendar block.
+  async function resize(cardId, durationMin) {
+    const card = cards.find((c) => c.id === cardId);
+    if (!card) return false;
+    try {
+      const result = await send({ cardId, durationMin });
+      say(`${card.name} now takes ${formatSpan(result.minutes)}.`, async () => {
+        try {
+          await send({ cardId, durationMin: card.duration_min });
+          say(`${card.name} is back to ${formatSpan(card.duration_min)}.`);
+        } catch (problem) {
+          say(problem.message || "That could not be undone.");
+        }
+      });
+      return true;
+    } catch (problem) {
+      say(problem.message || "That change did not work. Try again.");
+      return false;
+    }
   }
 
   async function copyShareLink() {
@@ -174,7 +217,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
 
   return (
     <>
-      <PlanBoard days={days} bank={bank} onMove={move} onMoveTo={moveTo} head={head} fresh={fresh}>
+      <PlanBoard days={days} bank={bank} onMove={move} onMoveTo={moveTo} onResize={resize} head={head} fresh={fresh}>
         <details className="rules">
           <summary>How this plan was made</summary>
           <ol>
@@ -187,11 +230,16 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
             <li>Two stops swap days whenever that cuts the travel.</li>
             <li>Each day is scored by how much of it is spoken for: light, balanced or packed.</li>
             <li>When you move a stop, the days it left and joined are re-timed with the same rules.</li>
-            <li>When you drag a stop to a time on the calendar, it starts then if its opening hours and the other stops allow, and the stops after it shift.</li>
+            <li>When you drag a stop to a time on the calendar, it starts then if its opening hours and the other stops allow, and the stops after it shift. It keeps that time through later changes, until you rebuild from votes.</li>
           </ol>
         </details>
       </PlanBoard>
-      {notice && <div className="toast" role="status">{notice}</div>}
+      {notice && (
+        <div className={notice.undo ? "toast toast-act" : "toast"} role="status">
+          <span>{notice.text}</span>
+          {notice.undo && <button type="button" onClick={notice.undo}><UndoIcon size={16} /> Undo</button>}
+        </div>
+      )}
     </>
   );
 }

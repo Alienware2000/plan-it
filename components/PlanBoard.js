@@ -25,7 +25,7 @@ const PlanCalendar = dynamic(() => import("./PlanCalendar"), { ssr: false, loadi
 const SECONDS_PER_STOP = 2.8;
 const PANES = [["ideas", "Ideas"], ["calendar", "Calendar"], ["map", "Map"]];
 
-export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, children }) {
+export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, head, fresh, children }) {
   const boardRef = useRef(null);
   const quietUntil = useRef(0);   // while we scroll the page ourselves, scrolling does not change the day
   const timer = useRef(null);     // the "play the day" timer
@@ -38,8 +38,22 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, c
 
   function toggle(pane) {
     const next = { ...show, [pane]: !show[pane] };
+    // A smaller laptop has room for two views side by side, not three:
+    // turning on a third one puts another away (the map stays if it can).
+    if (next.ideas && next.calendar && next.map && window.innerWidth < 1360) {
+      next[pane === "ideas" ? "calendar" : "ideas"] = false;
+    }
     if (next.ideas || next.calendar || next.map) setShow(next);
   }
+
+  // If the window is made narrower while three views are on, the list steps aside.
+  useEffect(() => {
+    const fit = () => {
+      if (window.innerWidth < 1360) setShow((now) => (now.ideas && now.calendar && now.map ? { ...now, ideas: false } : now));
+    };
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
 
   const hush = (ms = 1100) => { quietUntil.current = Date.now() + ms; };
   const scrollTo = (element) => { hush(); element?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
@@ -156,7 +170,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, c
       </div>
       {show.calendar && (
         <div className="board-cal">
-          <PlanCalendar days={days} activeId={activeId} focusDay={focusDay} onShowDay={setFocusDay} playing={playing} onPlay={play} onStopPlaying={stopPlaying} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} />
+          <PlanCalendar days={days} activeId={activeId} focusDay={focusDay} onShowDay={setFocusDay} playing={playing} onPlay={play} onStopPlaying={stopPlaying} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} onResize={onResize} />
         </div>
       )}
       <div className="board-days">
