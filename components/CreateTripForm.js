@@ -2,12 +2,12 @@
 
 // The form on the home page that starts a new trip.
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CloseIcon } from "./Icons";
 
-export default function CreateTripForm() {
-  const router = useRouter();
+// onCreated(trip, me) is called with the new trip and the organizer's name
+// (the first name in "Who is going").
+export default function CreateTripForm({ onCreated }) {
   const [name, setName] = useState("");
   const [destination, setDestination] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -39,7 +39,7 @@ export default function CreateTripForm() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
-      router.push(`/t/${result.trip.id}`);
+      onCreated(result.trip, result.trip.members[0]);
     } catch (problem) {
       setError(problem.message || "The trip could not be created. Try again.");
       setSaving(false);

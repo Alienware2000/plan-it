@@ -1,7 +1,7 @@
 // The home page: start a trip, or open the demo trip.
 
 import Link from "next/link";
-import CreateTripForm from "@/components/CreateTripForm";
+import StartTrip from "@/components/StartTrip";
 import PhotoFan from "@/components/PhotoFan";
 import { listCards } from "@/lib/db";
 
@@ -42,8 +42,7 @@ export default async function Home() {
           <PhotoFan cards={photos} />
         </section>
         <section className="home-form" aria-label="Start a trip">
-          <h2>Start a trip</h2>
-          <CreateTripForm />
+          <StartTrip />
         </section>
       </main>
       </div>

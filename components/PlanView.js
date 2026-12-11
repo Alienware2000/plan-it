@@ -136,8 +136,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
       {checkoutUrl && (
         <div className="unlock">
           <div>
-            <strong>Happy with the plan?</strong>
-            <span>Unlock it to keep it for the trip. One payment covers the whole group.</span>
+            <strong>Share this plan with the group and keep it updated. $12 covers everyone.</strong>
           </div>
           <a className="btn" href={checkoutUrl} target="_blank" rel="noreferrer">Unlock this trip · $12</a>
         </div>

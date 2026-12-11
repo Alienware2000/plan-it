@@ -44,7 +44,7 @@ function MessageText({ text }) {
   return parts;
 }
 
-export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCard }) {
+export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCard, onImport }) {
   const [text, setText] = useState("");
   const [image, setImage] = useState(null);
   const [bulk, setBulk] = useState(false);
@@ -126,16 +126,22 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
   }
 
   return (
-    <section className="chat" aria-label="Group chat">
+    <section
+      className="chat"
+      aria-label="Add an idea by hand"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => { e.preventDefault(); attach(e.dataTransfer.files[0]); }}
+    >
       <header className="chat-head">
-        <h2>Group chat</h2>
-        <p>Send a place name, a screenshot, or a link with the place name. Each one becomes a card.</p>
+        <h2>Add an idea by hand</h2>
+        <p>Type a place, paste a link or drop a screenshot.</p>
+        {onImport && <button className="btn-text chat-import" onClick={onImport}>Update from group chat</button>}
       </header>
 
       <div className="chat-scroll" ref={scroller}>
         {shown.length === 0 && (
           <p className="chat-empty">
-            Nothing here yet. Send a place name or a screenshot to start the pile.
+            Nothing added by hand yet. Type a place name or drop a screenshot here.
           </p>
         )}
         {shown.map((message, i) => {
@@ -157,7 +163,7 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
                 </div>
                 {message.status === "reading" && (
                   <span className="msg-reading" role="status">
-                    {findLinks(message.text || "").length > 0 ? "Reading the link…" : imageSrc ? "Reading the screenshot…" : "Making a card…"}
+                    Reading your message…
                     <span className="dots"><i /><i /><i /></span>
                   </span>
                 )}

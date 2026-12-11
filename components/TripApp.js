@@ -13,6 +13,8 @@ import Masonry from "./Masonry";
 import Photo from "./Photo";
 import { CalendarIcon, ChatIcon, CheckIcon, GridIcon, HeartIcon, LinkIcon } from "./Icons";
 import { Avatar } from "./People";
+import TripLink from "./TripLink";
+import UpdateFromChat from "./UpdateFromChat";
 import PlanView from "./PlanView";
 import VoteDeck from "./VoteDeck";
 
@@ -36,6 +38,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
   const [offline, setOffline] = useState(false);
   const [me, setMe] = useState(null);
   const [askName, setAskName] = useState(false);
+  const [sheet, setSheet] = useState(null); // "invite" or "import", when one is open
   const [view, setView] = useState("ideas");
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState("likes");
@@ -209,7 +212,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
         </div>
         <nav className="tabs" aria-label="Trip views">
           <button className={view === "chat" ? "tab tab-chat on" : "tab tab-chat"} onClick={() => go("chat")}>
-            <ChatIcon size={20} /><span>Chat</span>
+            <ChatIcon size={20} /><span>Add</span>
           </button>
           <button className={view === "ideas" ? "tab on" : "tab"} onClick={() => go("ideas")}>
             <GridIcon size={20} /><span>Ideas</span>
@@ -223,9 +226,8 @@ export default function TripApp({ tripId, checkoutUrl }) {
           </button>
         </nav>
         <div className="top-people">
-          <button className="btn-quiet" onClick={copyInvite}>
-            {copied ? <CheckIcon size={16} /> : <LinkIcon size={16} />}
-            {copied ? "Copied" : "Invite friends"}
+          <button className="btn-quiet invite" onClick={() => setSheet("invite")}>
+            <LinkIcon size={16} /><span>Invite friends</span>
           </button>
           <button className="me" onClick={() => setAskName(true)} aria-label={me ? `You are ${me}. Switch person` : "Pick your name"}>
             {me ? <Avatar members={trip.members} name={me} size={30} /> : <span className="avatar avatar-none">?</span>}
@@ -301,8 +303,8 @@ export default function TripApp({ tripId, checkoutUrl }) {
           {cards.length === 0 ? (
             <div className="bank-empty">
               <h2>Nothing here yet</h2>
-              <p>Send a place name or a screenshot in the chat to start the pile. Then send the trip link to your friends so they can add theirs.</p>
-              <button className="btn show-phone" onClick={() => go("chat")}>Open the chat</button>
+              <p>Add a place name or a screenshot to start the pile. Then send the trip link to your friends so they can add theirs.</p>
+              <button className="btn show-phone" onClick={() => go("chat")}>Add an idea</button>
               <button className="btn-quiet" onClick={copyInvite}><LinkIcon size={18} /> {copied ? "Copied" : "Copy the trip link"}</button>
             </div>
           ) : (
@@ -316,7 +318,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
         </main>
 
         <aside className="side">
-          <Chat trip={trip} cards={cards} messages={messages} me={me} open={view === "chat"} onSent={refresh} onOpenCard={openCard} />
+          <Chat trip={trip} cards={cards} messages={messages} me={me} open={view === "chat"} onSent={refresh} onOpenCard={openCard} onImport={() => setSheet("import")} />
         </aside>
 
         <main className="voting">
@@ -329,6 +331,18 @@ export default function TripApp({ tripId, checkoutUrl }) {
       </div>
 
       {toast && <div className="toast" role="status">{toast}</div>}
+
+      {sheet === "invite" && (
+        <div className="sheet-back" onClick={(e) => e.target === e.currentTarget && setSheet(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="invite-title">
+            <h2 id="invite-title">Invite friends</h2>
+            <TripLink tripId={tripId} />
+            <button className="btn-text" onClick={() => setSheet(null)}>Done</button>
+          </div>
+        </div>
+      )}
+
+      {sheet === "import" && <UpdateFromChat tripId={tripId} onClose={() => { setSheet(null); refresh(); }} />}
 
       {askName && (
         <div className="sheet-back">
