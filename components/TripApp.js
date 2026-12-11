@@ -111,8 +111,9 @@ export default function TripApp({ tripId, checkoutUrl }) {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [tripId]);
 
-  // The "what to do next" bar fades and lifts away over the first stretch of
-  // scrolling, instead of sliding under the top bar at full strength.
+  // On a phone the "what to do next" bar fades and lifts away over the first
+  // stretch of scrolling. On a laptop it stays put under the top bar (see the
+  // CSS), so the page, the bar and the side panel never scroll at different speeds.
   useEffect(() => {
     const fade = () => {
       const gone = Math.min(1, window.scrollY / 56);
@@ -251,7 +252,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
   }
 
   return (
-    <div className={`trip view-${view}`}>
+    <div className={`trip view-${view}${next ? " has-next" : ""}`}>
       <header className="top">
         <Link href="/" className="wordmark" aria-label="PLAN-IT home"><img src="/logo.png" alt="" width="32" height="32" /><span>plan-it</span></Link>
         <div className="top-trip">

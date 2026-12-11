@@ -44,7 +44,7 @@ export function hopText(previous, card) {
 export function MoveMenu({ card, days, onMove, suggesting }) {
   return (
     <select
-      className="move"
+      className={suggesting ? "move move-suggest" : "move"}
       aria-label={`${suggesting ? "Suggest a change to" : "Move"} ${card.name}`}
       value=""
       onClick={(event) => event.stopPropagation()}
