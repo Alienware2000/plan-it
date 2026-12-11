@@ -10,7 +10,7 @@ import { addMembers, getTrip, markImportKeys, seenImportKeys } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
 import { createCardsFromChat, createCardsFromMessage } from "@/lib/ideas";
 
-export const maxDuration = 60;
+export const maxDuration = 180; // the photos are looked up after the answer is sent
 
 export async function POST(request, { params }) {
   const { tripId } = await params;
