@@ -23,7 +23,7 @@ function weekdayName(date) {
 
 // "15 min walk" or "25 min by train", using the same rule as the planner:
 // short hops are walked, longer ones are a train ride.
-function hopText(previous, card) {
+export function hopText(previous, card) {
   if (!located(previous) || !located(card)) return `${formatSpan(card.travel_min)} travel`;
   const walked = distanceKm(previous, card) < SETTINGS.walkUnderKm;
   return `${formatSpan(card.travel_min)} ${walked ? "walk" : "by train"}`;

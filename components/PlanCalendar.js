@@ -7,6 +7,9 @@
 // The gap between two blocks is the travel and the spare time between them.
 // The whole day fits the height of the screen, so the calendar never scrolls.
 //
+// Between two blocks a small label says how long the trip between them takes.
+// Play visits the stops of the days showing, one by one, on the map.
+//
 // Dragging a block to another time or day asks the planner to move the stop
 // there (onMoveTo). If the planner says no, the block goes back.
 // The grid and the dragging come from the FullCalendar library.
@@ -17,6 +20,8 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatTime } from "@/lib/cards";
 import { dayColor, dayTint } from "@/lib/itinerary";
+import { PlayIcon, StopIcon } from "./Icons";
+import { hopText } from "./PlanDays";
 
 // "2027-06-10T13:30:00" for a day and a number of minutes after midnight.
 function at(date, minutes) {
@@ -36,14 +41,15 @@ const Arrow = ({ back }) => (
   </svg>
 );
 
-export default function PlanCalendar({ days, activeId, focusDay, onShowDay, onPickStop, onHover, onMoveTo, onMove }) {
+export default function PlanCalendar({ days, activeId, focusDay, onShowDay, playing, onPlay, onStopPlaying, onPickStop, onHover, onMoveTo, onMove }) {
   const cards = days.flatMap((day) => day.stops);
   const first = days[0].date;
   const calendar = useRef(null);
 
   // What is showing: `span` days (1 or 3) starting at trip day `from`.
+  // A small screen starts on one day so the columns stay readable.
   const most = Math.min(3, days.length);
-  const [span, setSpan] = useState(most);
+  const [span, setSpan] = useState(() => (window.innerWidth < 1180 ? 1 : most));
   const [from, setFrom] = useState(0);
   const last = days.length - span; // the latest day the range can start on
   const start = Math.min(Math.max(from, 0), last);
@@ -83,7 +89,19 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, onPi
   const events = useMemo(() => {
     const list = [];
     for (const day of days) {
-      for (const card of day.stops) {
+      day.stops.forEach((card, index) => {
+        // The trip from the stop before, shown as a label in the gap.
+        const previous = day.stops[index - 1];
+        if (previous && card.travel_min > 0) {
+          list.push({
+            id: `hop-${card.id}`,
+            display: "background",
+            start: at(day.date, previous.start_min + previous.duration_min),
+            end: at(day.date, card.start_min),
+            classNames: ["cal-hop"],
+            extendedProps: { hop: hopText(previous, card) },
+          });
+        }
         list.push({
           id: card.id,
           title: card.name,
@@ -99,7 +117,7 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, onPi
           // A visit under an hour only has room for its name; under an hour and a half, one line of it.
           classNames: ["cal-stop", card.duration_min < 60 && "cal-short", card.duration_min < 90 && "cal-mid", card.id === activeId && "on"].filter(Boolean),
         });
-      }
+      });
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,10 +149,19 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, onPi
     if (onMove && under?.closest(".board-days")) onMove(info.event.id, null);
   }
 
+  // The hours down the side: an hour before the first stop to an hour after
+  // the last, so the plan fills the screen and there is room to drag.
+  const two = (n) => String(n).padStart(2, "0");
+  const earliest = Math.min(9 * 60, ...cards.map((card) => card.start_min));
+  const latest = Math.max(20 * 60, ...cards.map((card) => card.start_min + card.duration_min));
+  const firstHour = Math.max(0, Math.floor(earliest / 60) - 1);
+  const lastHour = Math.min(24, Math.ceil(latest / 60) + 1);
+  const isPlaying = playing != null;
+
   const find = (info) => cards.find((card) => card.id === info.event.id);
 
   return (
-    <div className={span === 1 ? "cal cal-one" : "cal"}>
+    <div className={["cal", span === 1 && "cal-one", isPlaying && "cal-playing"].filter(Boolean).join(" ")}>
       <header className="cal-head">
         <div className="cal-title">
           <h2>{title}</h2>
@@ -145,6 +172,16 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, onPi
             <button type="button" className={span === 1 ? "on" : ""} aria-pressed={span === 1} onClick={() => show(1, wanted ?? start)}>Day</button>
             <button type="button" className={span > 1 ? "on" : ""} aria-pressed={span > 1} onClick={() => show(most, start)}>{most} days</button>
           </div>
+        )}
+        {onPlay && stopCount > 1 && (
+          <button
+            type="button"
+            className={isPlaying ? "cal-play on" : "cal-play"}
+            aria-label={isPlaying ? "Stop playing" : "Play these days on the map"}
+            onClick={() => (isPlaying ? onStopPlaying() : onPlay(days.slice(start, start + span)))}
+          >
+            {isPlaying ? <><StopIcon size={16} /> Stop</> : <><PlayIcon size={16} /> Play</>}
+          </button>
         )}
         <div className="cal-step">
           <button type="button" aria-label="Earlier" disabled={start === 0} onClick={() => show(span, start - span)}><Arrow back /></button>
@@ -167,8 +204,8 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, onPi
       nowIndicator={false}
       height="100%"
       expandRows
-      slotMinTime="08:00:00"
-      slotMaxTime="24:00:00"
+      slotMinTime={`${two(firstHour)}:00:00`}
+      slotMaxTime={`${two(lastHour)}:00:00`}
       slotDuration="00:30:00"
       slotLabelInterval="01:00"
       snapDuration="00:15:00"
@@ -183,7 +220,7 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, onPi
           </button>
         );
       }}
-      eventContent={(info) => (
+      eventContent={(info) => (info.event.display === "background" ? <span className="cal-hop-text">{info.event.extendedProps.hop}</span> : (
         <span className="cal-block">
           <i style={{ background: info.event.extendedProps.dot }} />
           <span className="cal-words">
@@ -195,7 +232,7 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, onPi
             // eslint-disable-next-line @next/next/no-img-element
             && <img src={info.event.extendedProps.photo} alt="" draggable={false} />}
         </span>
-      )}
+      ))}
       slotEventOverlap={false}
       events={events}
       editable={Boolean(onMoveTo)}

@@ -69,14 +69,16 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, c
   }
 
   // Visits each stop of a day in order, then pulls back to show the whole day.
-  function play(day) {
+  // Given a list of days (from the calendar), it plays them one after another.
+  function play(dayOrDays) {
     stopPlaying();
-    const stops = day.stops.filter((card) => card.lat != null && card.lng != null);
-    setFocusDay(day.index);
-    setPlaying(day.index);
+    const stops = [].concat(dayOrDays).flatMap((day) => day.stops).filter((card) => card.lat != null && card.lng != null);
+    if (stops.length === 0) return;
     let next = 0;
     const step = () => {
       if (next >= stops.length) { setActiveId(null); setPlaying(null); return; }
+      setFocusDay(stops[next].day_index);
+      setPlaying(stops[next].day_index);
       setActiveId(stops[next].id);
       hush(SECONDS_PER_STOP * 1000 + 400);
       document.getElementById(`stop-${stops[next].id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -154,7 +156,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, c
       </div>
       {show.calendar && (
         <div className="board-cal">
-          <PlanCalendar days={days} activeId={activeId} focusDay={focusDay} onShowDay={setFocusDay} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} />
+          <PlanCalendar days={days} activeId={activeId} focusDay={focusDay} onShowDay={setFocusDay} playing={playing} onPlay={play} onStopPlaying={stopPlaying} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} />
         </div>
       )}
       <div className="board-days">
