@@ -9,7 +9,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { useEffect, useRef, useState } from "react";
 import { linkSource } from "@/lib/links";
 
-const PART = 50;          // messages per request, so one model call reads many
+const PART = 24;          // messages per request: small enough that news comes back every few seconds
 export const MOST = 600;  // a very long chat is read from its latest messages
 
 // The text of the export. A .zip (iPhone, or Android with media) holds one .txt.
@@ -57,6 +57,8 @@ async function post(tripId, body) {
 export function ImportRun({ tripId, messages, total, doneLabel, onDone }) {
   const [read, setRead] = useState(0);
   const [found, setFound] = useState(0);
+  const [names, setNames] = useState([]);     // the ideas found so far, newest first
+  const [aim, setAim] = useState(0.04);       // how far the bar is heading, 0 to 1
   const [known, setKnown] = useState(0);      // messages a past import already read
   const [failed, setFailed] = useState(0);    // messages in parts that could not be read
   const [unread, setUnread] = useState([]);   // links nobody explained
@@ -69,6 +71,8 @@ export function ImportRun({ tripId, messages, total, doneLabel, onDone }) {
     (async () => {
       for (let i = 0; i < messages.length; i += PART) {
         const part = messages.slice(i, i + PART);
+        // While this part is being read the bar creeps most of the way through it.
+        setAim(Math.min(i + PART * 0.85, messages.length) / messages.length);
         let result;
         try {
           result = await post(tripId, { messages: part });
@@ -81,10 +85,12 @@ export function ImportRun({ tripId, messages, total, doneLabel, onDone }) {
         }
         if (result) {
           setFound((n) => n + result.cards.length);
+          setNames((list) => [...result.cards.map((card) => ({ id: card.id, name: card.name, by: card.suggested_by })).reverse(), ...list]);
           setKnown((n) => n + result.skipped);
           setUnread((list) => [...list, ...result.unread.map((item) => ({ ...item, answer: "", state: "open" }))]);
         }
         setRead(Math.min(i + PART, messages.length));
+        setAim(Math.min(i + PART, messages.length) / messages.length);
       }
       setFinished(true);
     })();
@@ -117,9 +123,20 @@ export function ImportRun({ tripId, messages, total, doneLabel, onDone }) {
   return (
     <div className="import-run">
       <p className="import-count" role="status">
-        {finished ? `Read ${read - failed - known} ${known > 0 ? "new " : ""}messages.` : `Reading ${messages.length} messages…`} <b>{ideas} found.</b>
+        {finished
+          ? `Read ${read - failed - known} ${known > 0 ? "new " : ""}messages.`
+          : `Reading messages ${Math.min(read + 1, messages.length)} to ${Math.min(read + PART, messages.length)} of ${messages.length}…`}{" "}
+        <b>{ideas} found.</b>
       </p>
-      {!finished && <div className="import-bar"><i style={{ width: `${Math.max(4, (read / messages.length) * 100)}%` }} /></div>}
+      {!finished && <div className="import-bar"><i style={{ transform: `scaleX(${aim})` }} /></div>}
+      {!finished && found === 0 && <p className="import-note">The first ideas show up after a few seconds. A long chat takes about a minute.</p>}
+      {names.length > 0 && (
+        <ul className="import-found" aria-label="Ideas found so far">
+          {names.slice(0, finished ? 40 : 6).map((item) => (
+            <li key={item.id}><b>{item.name}</b><span>from {item.by}</span></li>
+          ))}
+        </ul>
+      )}
       {finished && total > messages.length && <p className="import-note">This is a long chat, so only its latest {messages.length} of {total} messages were read.</p>}
       {finished && known > 0 && <p className="import-note">{known} messages were already read last time and were left alone.</p>}
       {failed > 0 && <p className="form-error" role="alert">{failed} messages could not be read. Upload the same file again later to pick them up.</p>}

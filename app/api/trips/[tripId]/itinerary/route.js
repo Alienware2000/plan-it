@@ -1,6 +1,7 @@
 // POST /api/trips/:tripId/itinerary  builds the itinerary from the current
 // votes and saves it. Running it again rebuilds it from scratch.
 
+import { organizerOf } from "@/lib/cards";
 import { getTrip, listCards, noteChange, saveItinerary } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
 import { generateItinerary } from "@/lib/itinerary";
@@ -10,6 +11,8 @@ export async function POST(request, { params }) {
   const { member } = await readBody(request).catch(() => ({}));
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
+  // Only the organizer builds the plan (going by the name they picked; there are no logins).
+  if (member && member !== organizerOf(trip)) return problem(`Only ${organizerOf(trip)} can make the plan.`, 403);
 
   const cards = await listCards(tripId);
   if (!cards.some((card) => card.likes.length > 0)) {

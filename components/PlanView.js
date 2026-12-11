@@ -5,7 +5,7 @@
 // between days, and the finished plan shared with a read-only link.
 
 import { useEffect, useState } from "react";
-import { formatSpan, formatTime } from "@/lib/cards";
+import { formatSpan, formatTime, organizerOf } from "@/lib/cards";
 import { countDays, daysFromCards } from "@/lib/itinerary";
 import { LinkIcon, UndoIcon } from "./Icons";
 import PhotoFan from "./PhotoFan";
@@ -14,6 +14,9 @@ import PlanBoard from "./PlanBoard";
 const STAGES = ["Grouping by neighborhood…", "Checking opening hours…", "Timing each day…"];
 
 export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOpenVote }) {
+  // The organizer builds and changes the plan. Everyone else only looks at it.
+  const organizer = organizerOf(trip);
+  const canEdit = me === organizer;
   const [building, setBuilding] = useState(false);
   const [stage, setStage] = useState(0);      // which step of the build to name on the button
   const [fresh, setFresh] = useState(false);  // true just after a build, so the days animate in
@@ -174,7 +177,7 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
     return (
       <div className="plan-start">
         <PhotoFan cards={[...cards].sort((a, b) => b.likes.length - a.likes.length)} />
-        <h1>Ready when the votes are in</h1>
+        <h1>{canEdit ? "Ready when the votes are in" : "No plan yet"}</h1>
         <p>
           Plan-It takes the ideas the group liked most, puts places that are near each other
           on the same day, and times each day around opening hours and travel.
@@ -184,13 +187,22 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
         </p>
         <p className="plan-count">{whoVoted}</p>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="btn" onClick={generate} disabled={building || liked === 0}>
-          {building ? STAGES[stage] : "Make the plan"}
-        </button>
-        {liked > 0 && waitingOn.length > 0 && (
-          <p className="plan-later">You can make the plan now and rebuild when more votes come in.</p>
+        {canEdit ? (
+          <>
+            <button className="btn" onClick={generate} disabled={building || liked === 0}>
+              {building ? STAGES[stage] : "Make the plan"}
+            </button>
+            {liked > 0 && waitingOn.length > 0 && (
+              <p className="plan-later">You can make the plan now and rebuild when more votes come in.</p>
+            )}
+            {liked === 0 && <button className="btn-text" onClick={onOpenVote}>Vote on ideas first</button>}
+          </>
+        ) : (
+          <>
+            <p className="plan-waiting">{organizer} makes the plan once the votes are in. It will show up here.</p>
+            <button className="btn-quiet" onClick={onOpenVote}>Vote on ideas</button>
+          </>
         )}
-        {liked === 0 && <button className="btn-text" onClick={onOpenVote}>Vote on ideas first</button>}
       </div>
     );
   }
@@ -204,23 +216,28 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
       <div className="plan-head">
         <div>
           <h1>The plan</h1>
-          <p>{stopCount} stops over {days.length} days. Tap a stop to see it on the map. Drag it to another day, or use Move, to change the plan.</p>
-          <p className="plan-voted">{whoVoted}{waitingOn.length > 0 ? " Rebuild when more votes come in." : ""}</p>
+          <p>
+            {stopCount} stops over {days.length} days. Tap a stop to see it on the map.{" "}
+            {canEdit ? "Drag it to another day, or use Move, to change the plan." : `${organizer} is the organizer and makes the changes.`}
+          </p>
+          <p className="plan-voted">{whoVoted}{canEdit && waitingOn.length > 0 ? " Rebuild when more votes come in." : ""}</p>
           {change && <p className="plan-last">Last change: {change.member === me ? "you" : change.member} {change.text}.</p>}
         </div>
-        <div className="plan-actions">
-          <button className="btn" onClick={copyShareLink}>
-            <LinkIcon size={18} /> {copied ? "Copied" : "Copy share link"}
-          </button>
-          <button className="btn-quiet" onClick={generate} disabled={building}>
-            {building ? STAGES[stage] : "Rebuild from votes"}
-          </button>
-        </div>
+        {canEdit && (
+          <div className="plan-actions">
+            <button className="btn" onClick={copyShareLink}>
+              <LinkIcon size={18} /> {copied ? "Copied" : "Copy share link"}
+            </button>
+            <button className="btn-quiet" onClick={generate} disabled={building}>
+              {building ? STAGES[stage] : "Rebuild from votes"}
+            </button>
+          </div>
+        )}
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {/* Checkout: just a link to Stripe's own payment page. No payment code lives in this app. */}
-      {checkoutUrl && (
+      {checkoutUrl && canEdit && (
         <div className="unlock">
           <div>
             <strong>Share this plan with the group and keep it updated. $12 covers everyone.</strong>
@@ -233,7 +250,7 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
 
   return (
     <>
-      <PlanBoard days={days} bank={bank} onMove={move} onMoveTo={moveTo} onResize={resize} head={head} fresh={fresh}>
+      <PlanBoard days={days} bank={bank} onMove={canEdit ? move : undefined} onMoveTo={canEdit ? moveTo : undefined} onResize={canEdit ? resize : undefined} head={head} fresh={fresh}>
         <details className="rules">
           <summary>How this plan was made</summary>
           <ol>

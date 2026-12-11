@@ -9,7 +9,7 @@
 // The days involved are re-timed. If the move cannot work (the place is closed
 // that day, or nothing fits), it answers 409 with the reason and changes nothing.
 
-import { formatSpan, formatTime } from "@/lib/cards";
+import { formatSpan, formatTime, organizerOf } from "@/lib/cards";
 import { getTrip, listCards, noteChange, saveMove, updateCard } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
 import { countDays, dayDate, moveCard, moveCardToTime, resizeCard } from "@/lib/itinerary";
@@ -24,6 +24,10 @@ export async function POST(request, { params }) {
   if (toDay !== null && !(Number.isInteger(toDay) && toDay >= 0 && toDay < countDays(trip))) {
     return problem("That day is not part of the trip.");
   }
+
+  // Only the organizer changes the plan. (There are no logins, so this goes
+  // by the name the person picked when they opened the trip.)
+  if (member && member !== organizerOf(trip)) return problem(`Only ${organizerOf(trip)} can change the plan.`, 403);
 
   // Body { cardId, unpin: true } only forgets a stop's pinned time (used by Undo).
   if (unpin) {

@@ -94,6 +94,9 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
   // The blocks. They are rebuilt only when the plan itself changes, so the
   // page's regular refresh does not interrupt a drag.
   const planKey = cards.map((card) => `${card.id}:${card.day_index}:${card.start_min}:${card.duration_min}:${card.travel_min}:${card.pinned_min}`).join("|");
+  // `redraw` goes up after every drop, so the blocks are laid out again from
+  // the saved plan and a dropped block never stays on top of another one.
+  const [redraw, setRedraw] = useState(0);
   const events = useMemo(() => {
     const list = [];
     for (const day of days) {
@@ -130,13 +133,14 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planKey, activeId]);
+  }, [planKey, activeId, redraw]);
 
   // A block was dropped somewhere new.
   async function dropped(info) {
     const [dayIndex, minute] = place(info.event.start);
     const worked = await onMoveTo(info.event.id, dayIndex, minute);
     if (!worked) info.revert();
+    setRedraw((n) => n + 1);
   }
 
   // Where on the trip a calendar date is: which day, and how many minutes in.
@@ -151,12 +155,13 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
     const minutes = Math.round((info.event.end - info.event.start) / 60000);
     const worked = await onResize(info.event.id, minutes);
     if (!worked) info.revert();
+    setRedraw((n) => n + 1);
   }
 
   // An idea was dragged in from the Ideas column.
   function arrived(info) {
     const [dayIndex, minute] = place(info.date);
-    onMoveTo(info.draggedEl.dataset.id, dayIndex, minute);
+    onMoveTo(info.draggedEl.dataset.id, dayIndex, minute).then(() => setRedraw((n) => n + 1));
   }
 
   // A block was let go over the Ideas column: take it out of the plan.

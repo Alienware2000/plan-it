@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CATEGORY_LABELS } from "@/lib/cards";
+import { CATEGORY_LABELS, organizerOf } from "@/lib/cards";
 import ActivityCard from "./ActivityCard";
 import Chat from "./Chat";
 import Masonry from "./Masonry";
@@ -114,6 +114,13 @@ export default function TripApp({ tripId, checkoutUrl }) {
     localStorage.setItem(`plan-it:${tripId}:me`, name);
     setMe(name);
     setAskName(false);
+    // A friend opening the trip for the first time is told what to do here.
+    if (name !== organizerOf(data.trip) && !localStorage.getItem(`plan-it:${tripId}:welcomed`)) setSheet("welcome");
+  }
+
+  function closeWelcome() {
+    localStorage.setItem(`plan-it:${tripId}:welcomed`, "yes");
+    setSheet(null);
   }
 
   function go(nextView) {
@@ -202,6 +209,28 @@ export default function TripApp({ tripId, checkoutUrl }) {
   const inGrid = showWanted ? visible.filter((card) => !mostWanted.includes(card)) : visible;
   const toVote = me ? cards.filter((card) => !card.likes.includes(me) && !card.skips.includes(me)).length : 0;
 
+  // Two roles. The organizer runs the trip: imports the chat, invites friends,
+  // makes and changes the plan. Everyone else adds ideas, votes and looks.
+  const organizer = organizerOf(trip);
+  const isOrganizer = me === organizer;
+
+  // One line that says what this person should do next: { text, label, view }.
+  const voted = trip.members.filter((name) => cards.some((card) => card.likes.includes(name) || card.skips.includes(name))).length;
+  let next = null;
+  if (me && cards.length === 0) {
+    next = { text: isOrganizer ? "Start by adding ideas, or import your group chat." : "No ideas yet. Add the first one.", label: "Add an idea", view: "chat" };
+  } else if (me && toVote > 0) {
+    next = { text: `You have ${toVote} ${toVote === 1 ? "idea" : "ideas"} left to vote on.`, label: "Vote", view: "vote" };
+  } else if (me && !trip.planned_at) {
+    next = isOrganizer
+      ? { text: `${voted} of ${trip.members.length} have voted. You can make the plan now.`, label: "Make the plan", view: "plan" }
+      : { text: `You have voted on everything. ${organizer} makes the plan next.`, label: null, view: null };
+  } else if (me) {
+    next = isOrganizer
+      ? { text: "The plan is made. Adjust it, then share it with the group.", label: "Open the plan", view: "plan" }
+      : { text: `${organizer} made the plan.`, label: "See the plan", view: "plan" };
+  }
+
   return (
     <div className={`trip view-${view}`}>
       <header className="top">
@@ -226,9 +255,11 @@ export default function TripApp({ tripId, checkoutUrl }) {
           </button>
         </nav>
         <div className="top-people">
-          <button className="btn-quiet invite" onClick={() => setSheet("invite")}>
-            <LinkIcon size={16} /><span>Invite friends</span>
-          </button>
+          {isOrganizer && (
+            <button className="btn-quiet invite" onClick={() => setSheet("invite")}>
+              <LinkIcon size={16} /><span>Invite friends</span>
+            </button>
+          )}
           <button className="me" onClick={() => setAskName(true)} aria-label={me ? `You are ${me}. Switch person` : "Pick your name"}>
             {me ? <Avatar members={trip.members} name={me} size={30} /> : <span className="avatar avatar-none">?</span>}
             <span>{me || "Who are you?"}</span>
@@ -237,6 +268,14 @@ export default function TripApp({ tripId, checkoutUrl }) {
       </header>
 
       {offline && <p className="offline" role="status">Reconnecting. Your trip will catch up in a moment.</p>}
+
+      {next && (
+        <div className="next" role="status">
+          <span className="next-role">{isOrganizer ? "You are the organizer" : `${organizer} is the organizer`}</span>
+          <span className="next-text">{next.text}</span>
+          {next.label && next.view !== view && <button className="btn-quiet" onClick={() => go(next.view)}>{next.label}</button>}
+        </div>
+      )}
 
       <div className="stage">
         <main className="bank">
@@ -318,7 +357,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
         </main>
 
         <aside className="side">
-          <Chat trip={trip} cards={cards} messages={messages} me={me} open={view === "chat"} onSent={refresh} onOpenCard={openCard} onImport={() => setSheet("import")} />
+          <Chat trip={trip} cards={cards} messages={messages} me={me} open={view === "chat"} onSent={refresh} onOpenCard={openCard} onImport={isOrganizer ? () => setSheet("import") : undefined} />
         </aside>
 
         <main className="voting">
@@ -342,6 +381,23 @@ export default function TripApp({ tripId, checkoutUrl }) {
         </div>
       )}
 
+      {sheet === "welcome" && (
+        <div className="sheet-back" onClick={(e) => e.target === e.currentTarget && closeWelcome()}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+            <h2 id="welcome-title">Welcome, {me}</h2>
+            <p>{organizer} is planning {trip.name} and wants your input. Here is your part:</p>
+            <ol className="welcome-steps">
+              <li><b>Add ideas.</b> Type a place, paste a link or drop a screenshot.</li>
+              <li><b>Vote.</b> Like or pass on what the others added.</li>
+              <li><b>See the plan.</b> {organizer} turns the most liked ideas into a day-by-day plan you can look at here.</li>
+            </ol>
+            <button className="btn btn-big" onClick={() => { closeWelcome(); go(toVote > 0 ? "vote" : "ideas"); }}>
+              {toVote > 0 ? `Vote on ${toVote} ${toVote === 1 ? "idea" : "ideas"}` : "Got it"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {sheet === "import" && <UpdateFromChat tripId={tripId} onClose={() => { setSheet(null); refresh(); }} />}
 
       {askName && (
@@ -354,6 +410,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
                 <button key={name} className={name === me ? "who-btn on" : "who-btn"} onClick={() => chooseName(name)}>
                   <Avatar members={trip.members} name={name} size={36} />
                   {name}
+                  {name === organizer && <small>Organizer</small>}
                 </button>
               ))}
             </div>

@@ -769,7 +769,13 @@ button:disabled { cursor: default; }
 .import-count { font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
 .import-count b { font-weight: 600; }
 .import-bar { height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
-.import-bar i { display: block; height: 100%; border-radius: 3px; background: var(--marigold); transition: width 600ms var(--ease-out); }
+.import-bar i { display: block; height: 100%; border-radius: 3px; background: var(--marigold); transform-origin: left; transition: transform 7s cubic-bezier(0.1, 0.6, 0.3, 1); }
+.import-found { display: grid; gap: 2px; max-height: 232px; overflow-y: auto; }
+.import-found li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 12px; background: var(--sunk); animation: found-in 250ms var(--ease-out); }
+.import-found b { font-weight: 600; font-size: 15px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-found span { flex: none; font-size: 13px; line-height: 16px; color: var(--ink-2); }
+@keyframes found-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .import-bar i { transition: none; } .import-found li { animation: none; } }
 .import-note { font-size: 14px; line-height: 20px; color: var(--ink-2); }
 
 .unread { display: grid; gap: 8px; }
@@ -1034,3 +1040,14 @@ button:disabled { cursor: default; }
 .board-cal .fc-scroller-harness .fc-scroller:not(.fc-scroller-liquid-absolute) { overflow: hidden !important; }
 .board-cal .fc-timegrid-slot { height: 26px; }
 @media (max-width: 999px) { .views-mc .board-cal { height: auto; } .views-mc .cal-grid { height: 900px; } }
+
+/* ---------- roles: the next-step line, the welcome, the name picker ---------- */
+.next { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px var(--gutter); background: var(--sunk); font-size: 14px; line-height: 20px; }
+.next-role { flex: none; padding: 4px 10px; border-radius: 999px; background: var(--surface); font-weight: 600; font-size: 13px; line-height: 16px; color: var(--ink-2); }
+.next-text { flex: 1 1 200px; min-width: 0; font-weight: 600; }
+.next .btn-quiet { min-height: 36px; height: 36px; padding: 0 14px; font-size: 14px; }
+.welcome-steps { display: grid; gap: 12px; margin: 4px 0 8px; padding-left: 22px; list-style: decimal; }
+.welcome-steps li { padding-left: 4px; color: var(--ink-2); line-height: 22px; }
+.welcome-steps b { color: var(--ink); font-weight: 600; }
+.who-btn small { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.plan-waiting { color: var(--ink-2); max-width: 40ch; }

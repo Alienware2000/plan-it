@@ -99,6 +99,7 @@ async function seed() {
       start_date: "2027-05-14",
       end_date: "2027-05-18",
       members: MEMBERS,
+      organizer: MEMBERS[0],
       share_id: "tokyo-plan",
     })
   );
