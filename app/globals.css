@@ -800,3 +800,49 @@ button:disabled { cursor: default; }
 @media (min-width: 900px) {
   .invite span { display: inline; }
 }
+
+/* ---------- the plan's three views: Ideas, Calendar, Map (laptop) ---------- */
+
+.panes, .board-cal { display: none; }
+
+@media (min-width: 1000px) {
+  .panes { display: flex; align-items: center; gap: 4px; margin-top: 16px; border: 0; padding: 0; }
+  .panes legend { float: left; margin-right: 8px; font-weight: 600; font-size: 13px; line-height: 16px; color: var(--ink-2); }
+  .panes label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px 0 10px; border-radius: 999px; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .panes label:has(input:checked) { background: var(--sunk); }
+  .panes input { width: 16px; height: 16px; accent-color: var(--ink); }
+  .panes label:has(input:focus-visible) { outline: 2px solid var(--dusk); outline-offset: 2px; }
+
+  /* Any mix other than list-and-map: the heading on top, then the chosen
+     views side by side (their widths are set in PlanBoard.js). */
+  .board.board-panes { grid-template-rows: auto calc(100dvh - var(--board-top) - 24px); column-gap: 16px; padding: 0 var(--gutter); }
+  .board-panes .board-head { grid-column: 1 / -1; grid-row: 1; padding: 32px 0 16px; }
+  .board-panes .board-days { grid-column: auto; grid-row: 2; order: 1; overflow-y: auto; padding: 0 4px 40px 0; }
+  .board-panes .board-cal { display: block; grid-row: 2; order: 2; min-width: 0; padding-bottom: 16px; }
+  .board-panes .board-map { grid-column: auto; grid-row: 2; order: 3; position: relative; top: 0; height: auto; margin-bottom: 16px; border-radius: 20px; overflow: hidden; }
+  .hide-ideas .board-days, .hide-map .board-map { display: none; }
+}
+
+.cal-loading { color: var(--ink-2); padding: 24px 0; }
+
+/* FullCalendar, dressed in the app's colors. */
+.board-cal .fc {
+  --fc-border-color: var(--sunk);
+  --fc-page-bg-color: var(--surface);
+  --fc-today-bg-color: transparent;
+  --fc-bg-event-color: var(--ink);
+  --fc-bg-event-opacity: 0.07;
+  font-family: inherit; font-size: 13px;
+  background: var(--surface); border-radius: 20px; overflow: hidden; box-shadow: var(--e1);
+}
+.board-cal .fc-scrollgrid { border: 0; }
+.board-cal .fc-col-header-cell { padding: 10px 0; font-weight: 600; font-size: 13px; border-right: 0; border-left: 0; }
+.board-cal .fc-timegrid-slot { height: 28px; }
+.board-cal .fc-timegrid-slot-label { color: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.board-cal .fc-timegrid-slot-minor { border-top-style: none; }
+.board-cal .cal-stop { border: 0; border-left: 4px solid; border-radius: 8px; padding: 2px 6px; box-shadow: none; cursor: pointer; }
+.board-cal .cal-stop .fc-event-time { font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.board-cal .cal-stop .fc-event-title { font-weight: 600; font-size: 13px; line-height: 16px; }
+.board-cal .cal-stop.on { box-shadow: 0 0 0 2px var(--ink); z-index: 3; }
+.board-cal .cal-stop.fc-event-dragging { box-shadow: var(--e2); }
+.board-cal .fc-event-draggable { cursor: grab; }

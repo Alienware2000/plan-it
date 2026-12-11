@@ -1,7 +1,9 @@
 "use client";
 
 // The plan as one view: the itinerary timeline and a live map side by side
-// (the map sits on top on a phone). This component owns what the two share:
+// (the map sits on top on a phone). On a laptop, three checkboxes choose which
+// of the list ("Ideas"), the calendar and the map are showing.
+// This component owns what the views share:
 //
 //   focusDay  the day the map is showing. It follows the timeline as you
 //             scroll, so reading the plan moves the map with you.
@@ -11,13 +13,18 @@
 //
 // Used by the organizer's Plan view (with `onMove`) and the read-only share page.
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import PlanDays from "./PlanDays";
 import PlanMap from "./PlanMap";
 
-const SECONDS_PER_STOP = 2.8;
+// The calendar is only loaded when someone ticks it.
+const PlanCalendar = dynamic(() => import("./PlanCalendar"), { ssr: false, loading: () => <p className="cal-loading">Opening the calendar…</p> });
 
-export default function PlanBoard({ days, bank, onMove, head, fresh, children }) {
+const SECONDS_PER_STOP = 2.8;
+const PANES = [["ideas", "Ideas"], ["calendar", "Calendar"], ["map", "Map"]];
+
+export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, children }) {
   const boardRef = useRef(null);
   const quietUntil = useRef(0);   // while we scroll the page ourselves, scrolling does not change the day
   const timer = useRef(null);     // the "play the day" timer
@@ -25,6 +32,13 @@ export default function PlanBoard({ days, bank, onMove, head, fresh, children })
   const [activeId, setActiveId] = useState(null);
   const [hoverId, setHoverId] = useState(null);
   const [playing, setPlaying] = useState(null);
+  // Which of the three views are showing (on a laptop). Any mix works, but one stays on.
+  const [show, setShow] = useState({ ideas: true, calendar: false, map: true });
+
+  function toggle(pane) {
+    const next = { ...show, [pane]: !show[pane] };
+    if (next.ideas || next.calendar || next.map) setShow(next);
+  }
 
   const hush = (ms = 1100) => { quietUntil.current = Date.now() + ms; };
   const scrollTo = (element) => { hush(); element?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
@@ -40,7 +54,7 @@ export default function PlanBoard({ days, bank, onMove, head, fresh, children })
     const again = activeId === card.id;
     setActiveId(again ? null : card.id);
     setFocusDay(card.day_index);
-    if (from === "map") scrollTo(document.getElementById(`stop-${card.id}`));
+    if (from !== "list") scrollTo(document.getElementById(`stop-${card.id}`));
   }
 
   // A day button on the map was clicked. `null` means the whole trip.
@@ -79,6 +93,8 @@ export default function PlanBoard({ days, bank, onMove, head, fresh, children })
       frame = 0;
       const board = boardRef.current;
       if (!board || Date.now() < quietUntil.current) return;
+      // The map follows the timeline only in the list-and-map layout.
+      if (board.classList.contains("board-panes")) return;
       const map = board.querySelector(".board-map").getBoundingClientRect();
       const sideBySide = map.left > 200;
       const line = sideBySide ? map.top + 170 : map.bottom + 90;
@@ -112,12 +128,35 @@ export default function PlanBoard({ days, bank, onMove, head, fresh, children })
 
   const board = { focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying };
 
+  // The usual layout is the list beside the map. Any other mix of the three
+  // views is laid out as equal panes under the heading (laptop only).
+  const usual = show.ideas && show.map && !show.calendar;
+  const classes = ["board", fresh && "board-fresh", !usual && "board-panes", !show.ideas && "hide-ideas", !show.map && "hide-map"].filter(Boolean).join(" ");
+
+  const columns = [show.ideas && "minmax(0, 1fr)", show.calendar && "minmax(0, 1.6fr)", show.map && "minmax(0, 1fr)"].filter(Boolean).join(" ");
+
   return (
-    <div className={fresh ? "board board-fresh" : "board"} ref={boardRef}>
-      <div className="board-head">{head}</div>
+    <div className={classes} ref={boardRef} style={usual ? undefined : { gridTemplateColumns: columns }}>
+      <div className="board-head">
+        {head}
+        <fieldset className="panes">
+          <legend>Show</legend>
+          {PANES.map(([pane, label]) => (
+            <label key={pane}>
+              <input type="checkbox" checked={show[pane]} onChange={() => toggle(pane)} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      </div>
       <div className="board-map">
         <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} onPickDay={pickDay} onPickStop={pickStop} />
       </div>
+      {show.calendar && (
+        <div className="board-cal">
+          <PlanCalendar days={days} activeId={activeId} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} />
+        </div>
+      )}
       <div className="board-days">
         <PlanDays days={days} bank={bank} onMove={onMove} board={board} />
         {children}

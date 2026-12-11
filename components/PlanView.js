@@ -68,6 +68,34 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
     setTimeout(() => setNotice(""), 5000);
   }
 
+  // Moves a stop to a day and time, from a drag on the calendar.
+  // Answers true if it worked, so the calendar can put the block back if not.
+  async function moveTo(cardId, dayIndex, atMinute) {
+    const card = cards.find((c) => c.id === cardId);
+    if (!card) return false;
+    let worked = false;
+    try {
+      const response = await fetch(`/api/trips/${trip.id}/move`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cardId, dayIndex, atMinute }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      await onChanged();
+      worked = true;
+      setNotice(
+        result.start === atMinute
+          ? `${card.name} now starts at ${formatTime(result.start)}. The day was re-timed.`
+          : `${card.name} starts at ${formatTime(result.start)}, the closest time that works. The day was re-timed.`
+      );
+    } catch (problem) {
+      setNotice(problem.message || "That move did not work. Try again.");
+    }
+    setTimeout(() => setNotice(""), 5000);
+    return worked;
+  }
+
   async function copyShareLink() {
     await navigator.clipboard.writeText(`${window.location.origin}/s/${trip.share_id}`);
     setCopied(true);
@@ -146,7 +174,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
 
   return (
     <>
-      <PlanBoard days={days} bank={bank} onMove={move} head={head} fresh={fresh}>
+      <PlanBoard days={days} bank={bank} onMove={move} onMoveTo={moveTo} head={head} fresh={fresh}>
         <details className="rules">
           <summary>How this plan was made</summary>
           <ol>
@@ -159,6 +187,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
             <li>Two stops swap days whenever that cuts the travel.</li>
             <li>Each day is scored by how much of it is spoken for: light, balanced or packed.</li>
             <li>When you move a stop, the days it left and joined are re-timed with the same rules.</li>
+            <li>When you drag a stop to a time on the calendar, it starts then if its opening hours and the other stops allow, and the stops after it shift.</li>
           </ol>
         </details>
       </PlanBoard>
