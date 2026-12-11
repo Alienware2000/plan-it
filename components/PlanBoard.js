@@ -23,7 +23,9 @@ import PlanMap from "./PlanMap";
 const PlanCalendar = dynamic(() => import("./PlanCalendar"), { ssr: false, loading: () => <p className="cal-loading">Opening the calendar…</p> });
 
 const SECONDS_PER_STOP = 2.8;
-const PANES = [["ideas", "Ideas"], ["calendar", "Calendar"], ["map", "Map"]];
+const PANES = [["ideas", "Ideas"], ["calendar", "Calendar"]];
+// Below this width there is room for the map and one other view.
+const ROOM_FOR_THREE = 1360;
 
 export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, head, fresh, children }) {
   const boardRef = useRef(null);
@@ -33,23 +35,25 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, head
   const [activeId, setActiveId] = useState(null);
   const [hoverId, setHoverId] = useState(null);
   const [playing, setPlaying] = useState(null);
-  // Which of the three views are showing (on a laptop). Any mix works, but one stays on.
+  // The map is always showing. The list (Ideas) and the calendar can each be
+  // switched on or off beside it, and at least one of them stays on.
   const [show, setShow] = useState({ ideas: true, calendar: false, map: true });
 
   function toggle(pane) {
+    const other = pane === "ideas" ? "calendar" : "ideas";
     const next = { ...show, [pane]: !show[pane] };
-    // A smaller laptop has room for two views side by side, not three:
-    // turning on a third one puts another away (the map stays if it can).
-    if (next.ideas && next.calendar && next.map && window.innerWidth < 1360) {
-      next[pane === "ideas" ? "calendar" : "ideas"] = false;
-    }
-    if (next.ideas || next.calendar || next.map) setShow(next);
+    // A phone or small laptop has room for the map and one other view, so
+    // there the two work as a switch. So does turning off the last one.
+    const tight = window.innerWidth < ROOM_FOR_THREE;
+    if (next[pane] && tight) next[other] = false;
+    if (!next.ideas && !next.calendar) next[other] = true;
+    setShow(next);
   }
 
   // If the window is made narrower while three views are on, the list steps aside.
   useEffect(() => {
     const fit = () => {
-      if (window.innerWidth < 1360) setShow((now) => (now.ideas && now.calendar && now.map ? { ...now, ideas: false } : now));
+      if (window.innerWidth < ROOM_FOR_THREE) setShow((now) => (now.ideas && now.calendar && now.map ? { ...now, ideas: false } : now));
     };
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
@@ -166,7 +170,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, head
         </fieldset>
       </div>
       <div className="board-map">
-        {show.map && <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} onPickDay={pickDay} onPickStop={pickStop} />}
+        <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} onPickDay={pickDay} onPickStop={pickStop} />
       </div>
       {show.calendar && (
         <div className="board-cal">

@@ -1003,3 +1003,22 @@ button:disabled { cursor: default; }
   .views-mc .plan-head, .views-m .plan-head, .views-c .plan-head { order: 1; }
   .views-mc .unlock, .views-m .unlock, .views-c .unlock, .views-mc .form-error { order: 3; }
 }
+
+.plan-head .plan-last { color: var(--ink-2); font-size: 13px; line-height: 16px; margin-top: 4px; }
+
+/* ---------- phone and tablet: the list or the calendar under the map ----------
+   The same two checkboxes work as a switch here. The calendar shows one day
+   at a time, scrolls with the page, and the map stays stuck above it. */
+@media (max-width: 999px) {
+  .panes { display: flex; align-items: center; gap: 4px; margin-top: 16px; border: 0; padding: 0; }
+  .panes legend { display: none; }
+  .panes label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 999px; font-weight: 600; font-size: 14px; }
+  .panes label:has(input:checked) { background: var(--sunk); }
+  .panes input { width: 18px; height: 18px; accent-color: var(--ink); }
+  .views-mc .board-days { display: none; }
+  .views-mc .board-cal { display: block; height: 880px; padding: 12px 12px calc(var(--nav-height) + 40px); }
+  .views-mc .board-cal { scroll-margin-top: var(--stick); }
+  .views-mc .cal { grid-template-rows: auto minmax(0, 1fr); }
+  .views-mc .cal-head { position: sticky; top: var(--stick); z-index: 3; margin: 0 -12px; padding: 10px 16px; background: var(--bg); }
+}
+@media (max-width: 699px) { .cal-switch { display: none; } }

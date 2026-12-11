@@ -71,6 +71,12 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [span, start]);
 
+  // Opening straight into day view (a phone): the map shows that day too.
+  useEffect(() => {
+    if (span === 1 && onShowDay) onShowDay(start);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // When a day or a stop is picked in the list or on the map, bring it into view.
   const wanted = activeId ? cards.find((card) => card.id === activeId)?.day_index : focusDay;
   const [seen, setSeen] = useState(wanted);

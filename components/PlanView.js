@@ -4,7 +4,7 @@
 // result as a timeline beside a live map (see PlanBoard). Stops can be moved
 // between days, and the finished plan shared with a read-only link.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { formatSpan, formatTime } from "@/lib/cards";
 import { countDays, daysFromCards } from "@/lib/itinerary";
 import { LinkIcon, UndoIcon } from "./Icons";
@@ -13,7 +13,7 @@ import PlanBoard from "./PlanBoard";
 
 const STAGES = ["Grouping by neighborhood…", "Checking opening hours…", "Timing each day…"];
 
-export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVote }) {
+export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOpenVote }) {
   const [building, setBuilding] = useState(false);
   const [stage, setStage] = useState(0);      // which step of the build to name on the button
   const [fresh, setFresh] = useState(false);  // true just after a build, so the days animate in
@@ -25,7 +25,11 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
     setBuilding(true);
     setError("");
     try {
-      const response = await fetch(`/api/trips/${trip.id}/itinerary`, { method: "POST" });
+      const response = await fetch(`/api/trips/${trip.id}/itinerary`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ member: me }),
+      });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       await onChanged();
@@ -46,11 +50,22 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
   }, [building]);
 
   // Shows a short message. `undo` (optional) is a function that takes the change back.
-  const noticeTimer = useRef(null);
   function say(text, undo = null) {
-    clearTimeout(noticeTimer.current);
     setNotice({ text, undo });
-    noticeTimer.current = setTimeout(() => setNotice(null), undo ? 8000 : 5000);
+  }
+  // A message goes away by itself, a little later if it offers Undo.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), notice.undo ? 8000 : 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // When someone else changes the plan, say who and what.
+  const change = trip.last_change;
+  const [seenChange, setSeenChange] = useState(change?.id);
+  if (change && change.id !== seenChange) {
+    setSeenChange(change.id);
+    if (change.member !== me) setNotice({ text: `${change.member} ${change.text}.`, undo: null });
   }
 
   // Sends one change to the plan and refreshes. Throws with the reason if it is refused.
@@ -58,7 +73,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
     const response = await fetch(`/api/trips/${trip.id}/move`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, member: me }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
@@ -191,6 +206,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
           <h1>The plan</h1>
           <p>{stopCount} stops over {days.length} days. Tap a stop to see it on the map. Drag it to another day, or use Move, to change the plan.</p>
           <p className="plan-voted">{whoVoted}{waitingOn.length > 0 ? " Rebuild when more votes come in." : ""}</p>
+          {change && <p className="plan-last">Last change: {change.member === me ? "you" : change.member} {change.text}.</p>}
         </div>
         <div className="plan-actions">
           <button className="btn" onClick={copyShareLink}>

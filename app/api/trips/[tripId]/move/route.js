@@ -5,16 +5,18 @@
 // A stop dragged to a time remembers it (it is pinned), so later changes to the
 // day keep it there. Moving it without a time, or to the bank, forgets the pin.
 // Body { cardId, durationMin } instead makes a visit longer or shorter.
+// `member` (who is doing it) is noted with the change so the others can be told.
 // The days involved are re-timed. If the move cannot work (the place is closed
 // that day, or nothing fits), it answers 409 with the reason and changes nothing.
 
-import { getTrip, listCards, saveMove, updateCard } from "@/lib/db";
+import { formatSpan, formatTime } from "@/lib/cards";
+import { getTrip, listCards, noteChange, saveMove, updateCard } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
-import { countDays, moveCard, moveCardToTime, resizeCard } from "@/lib/itinerary";
+import { countDays, dayDate, moveCard, moveCardToTime, resizeCard } from "@/lib/itinerary";
 
 export async function POST(request, { params }) {
   const { tripId } = await params;
-  const { cardId, dayIndex, atMinute, durationMin, unpin } = await readBody(request);
+  const { cardId, dayIndex, atMinute, durationMin, unpin, member } = await readBody(request);
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
 
@@ -37,6 +39,8 @@ export async function POST(request, { params }) {
     if (!resized.ok) return problem(resized.reason, 409);
     await updateCard(cardId, { duration_min: resized.minutes });
     await saveMove(resized.days, null);
+    const name = cards.find((c) => c.id === cardId).name;
+    await noteChange(tripId, member, `changed ${name} to ${formatSpan(resized.minutes)}`);
     return json({ ok: true, minutes: resized.minutes });
   }
 
@@ -45,5 +49,14 @@ export async function POST(request, { params }) {
   if (!result.ok) return problem(result.reason, 409);
 
   await saveMove(result.days, result.toBank ? cardId : null, { cardId, minute: timed ? result.start : null });
+
+  // Say what happened, for everyone else looking at the trip.
+  const card = cards.find((c) => c.id === cardId);
+  const weekday = toDay === null ? "" : dayDate(trip.start_date, toDay).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  let what = `took ${card.name} out of the plan`;
+  if (timed) what = `moved ${card.name} to ${weekday} at ${formatTime(result.start)}`;
+  else if (toDay !== null) what = `${card.status === "scheduled" ? "moved" : "added"} ${card.name} to ${weekday}`;
+  await noteChange(tripId, member, what);
+
   return json({ ok: true, start: result.start ?? null });
 }
