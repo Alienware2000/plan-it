@@ -31,7 +31,7 @@ export default async function Home() {
         <section className="home-pitch">
           <h1 className="display-xl">Get the trip out of the group chat.</h1>
           <p>
-            Friends send places, TikToks and screenshots. Each one becomes a card,
+            Friends send places, links and screenshots. Each one becomes a card,
             the group votes, and Plan-It drafts days you can actually pull off.
           </p>
           <ol className="home-steps">

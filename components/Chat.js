@@ -135,7 +135,7 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
       <div className="chat-scroll" ref={scroller}>
         {shown.length === 0 && (
           <p className="chat-empty">
-            Nothing here yet. Forward a TikTok to start the pile.
+            Nothing here yet. Send a place name or a screenshot to start the pile.
           </p>
         )}
         {shown.map((message, i) => {

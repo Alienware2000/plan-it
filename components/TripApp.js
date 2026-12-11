@@ -43,15 +43,20 @@ export default function TripApp({ tripId, checkoutUrl }) {
   const [toast, setToast] = useState("");
   const [copied, setCopied] = useState(false);
   const knownIds = useRef(null);
+  const changes = useRef(0); // goes up whenever this browser sends a vote
 
   // Load the trip, then again every few seconds so new cards and votes appear.
   const refresh = useCallback(async () => {
     try {
+      const before = changes.current;
       const response = await fetch(`/api/trips/${tripId}`, { cache: "no-store" });
       if (response.status === 404) return setMissing(true);
       if (!response.ok) throw new Error();
       const fresh = await response.json();
       setOffline(false);
+      // A vote was made here while this answer was on its way, so the answer
+      // is already out of date. Skip it; the next refresh has the vote in it.
+      if (before !== changes.current) return;
       setData(fresh);
 
       // Notice cards that were not there a moment ago.
@@ -129,6 +134,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
             }
       ),
     }));
+    changes.current += 1;
     try {
       await fetch(`/api/trips/${tripId}/votes`, {
         method: "POST",
@@ -138,6 +144,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
     } catch {
       setOffline(true);
     }
+    changes.current += 1;
   }
 
   function openCard(cardId) {
@@ -294,8 +301,9 @@ export default function TripApp({ tripId, checkoutUrl }) {
           {cards.length === 0 ? (
             <div className="bank-empty">
               <h2>Nothing here yet</h2>
-              <p>Forward a TikTok to start the pile. A place name or a Google Maps link works too.</p>
+              <p>Send a place name or a screenshot in the chat to start the pile. Then send the trip link to your friends so they can add theirs.</p>
               <button className="btn show-phone" onClick={() => go("chat")}>Open the chat</button>
+              <button className="btn-quiet" onClick={copyInvite}><LinkIcon size={18} /> {copied ? "Copied" : "Copy the trip link"}</button>
             </div>
           ) : (
             <Masonry>

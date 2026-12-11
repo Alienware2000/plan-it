@@ -76,6 +76,13 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
 
   const liked = cards.filter((card) => card.likes.length > 0).length;
 
+  // "2 of 3 have voted. Priya hasn't yet." Anyone with a like or a pass has voted.
+  const waitingOn = trip.members.filter((name) => !cards.some((card) => card.likes.includes(name) || card.skips.includes(name)));
+  const names = waitingOn.length > 1 ? `${waitingOn.slice(0, -1).join(", ")} and ${waitingOn[waitingOn.length - 1]}` : waitingOn[0];
+  const whoVoted = waitingOn.length === 0
+    ? `All ${trip.members.length} have voted.`
+    : `${trip.members.length - waitingOn.length} of ${trip.members.length} have voted. ${names} ${waitingOn.length === 1 ? "hasn't" : "haven't"} yet.`;
+
   // Before the first plan: explain what will happen and offer the button.
   if (!trip.planned_at) {
     return (
@@ -89,10 +96,14 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
         <p className="plan-count">
           {liked} of {cards.length} ideas have at least one like, across {countDays(trip)} days.
         </p>
+        <p className="plan-count">{whoVoted}</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="btn" onClick={generate} disabled={building || liked === 0}>
           {building ? STAGES[stage] : "Make the plan"}
         </button>
+        {liked > 0 && waitingOn.length > 0 && (
+          <p className="plan-later">You can make the plan now and rebuild when more votes come in.</p>
+        )}
         {liked === 0 && <button className="btn-text" onClick={onOpenVote}>Vote on ideas first</button>}
       </div>
     );
@@ -108,6 +119,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
         <div>
           <h1>The plan</h1>
           <p>{stopCount} stops over {days.length} days. Tap a stop to see it on the map. Drag it to another day, or use Move, to change the plan.</p>
+          <p className="plan-voted">{whoVoted}{waitingOn.length > 0 ? " Rebuild when more votes come in." : ""}</p>
         </div>
         <div className="plan-actions">
           <button className="btn" onClick={copyShareLink}>

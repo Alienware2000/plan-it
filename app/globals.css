@@ -328,6 +328,7 @@ button:disabled { cursor: default; }
 
 .bank-empty { margin: 56px auto 0; padding: 0 16px; max-width: 420px; text-align: center; }
 .bank-empty p { color: var(--ink-2); margin: 8px 0 20px; }
+.bank-empty button { margin: 0 4px 8px; }
 
 @media (min-width: 900px) {
   .wanted-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-left: 0; margin-right: 0; padding: 0; overflow: visible; }
@@ -519,6 +520,8 @@ button:disabled { cursor: default; }
 
 .plan-start { max-width: 520px; margin: 0 auto; padding: calc(8vh + 24px) var(--gutter) calc(var(--nav-height) + 40px); display: grid; gap: 16px; justify-items: start; }
 .plan-start p { color: var(--ink-2); }
+.plan-start .plan-later { color: var(--ink-2); font-size: 14px; line-height: 20px; }
+.plan-head .plan-voted { color: var(--ink); font-weight: 600; font-size: 14px; line-height: 20px; margin-top: 6px; }
 .plan-start .plan-count { color: var(--ink); font-weight: 600; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .plan-start .btn { margin-top: 8px; min-width: 210px; }
 

@@ -86,7 +86,6 @@ export default function CreateTripForm() {
                 addPerson();
               }
             }}
-            onBlur={addPerson}
             placeholder={members.length === 0 ? "Your name first, then your friends" : "Add another name"}
           />
         </div>

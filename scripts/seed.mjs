@@ -1,4 +1,4 @@
-// Fills the database with the demo trip: Tokyo, 5 days, 4 friends, 33 cards.
+// Fills the database with the demo trip: Tokyo, 5 days, 4 friends, 34 cards.
 // Run it with:  npm run seed
 // Running it again wipes the demo trip and starts it fresh.
 
@@ -52,6 +52,7 @@ const CARDS = [
   ["Daikanyama T-Site", "A bookshop you can lose an afternoon in", "Daikanyama", "17-5 Sarugakucho, Shibuya City, Tokyo", 35.6491, 139.6998, "shopping", "$$", 75, everyDay(t(9), t(22)), "Sarah", "https://www.instagram.com/p/C9daikanyama/", ["Sarah"]],
   ["Hie Shrine", "A tunnel of red torii gates in the middle of the city", "Akasaka", "2 Chome-10-5 Nagatacho, Chiyoda City, Tokyo", 35.6747, 139.7396, "sight", "free", 45, everyDay(t(6), t(17)), "Sarah", null, ["Sarah"]],
   ["Tsukishima Monja Street", "Grill your own monjayaki at the table", "Tsukishima", "1 Chome-3 Tsukishima, Chuo City, Tokyo", 35.6636, 139.7818, "food", "$$", 75, everyDay(t(11), t(22)), "Alex", null, ["Alex", "Maya"]],
+  ["Kamakura day trip", "The Great Buddha and the bamboo temple, an hour south", "Kamakura", "4 Chome-2-28 Hase, Kamakura, Kanagawa", 35.3167, 139.5357, "sight", "$", 330, everyDay(t(8), t(17)), "Jordan", null, ["Jordan"]],
   ["Yanaka Ginza", "Old-Tokyo shopping street with croquettes and cats", "Yanaka", "3 Chome-13-1 Yanaka, Taito City, Tokyo", 35.7276, 139.765, "shopping", "$", 75, everyDay(t(10), t(18)), "Sarah", null, ["Sarah"]],
 ];
 
