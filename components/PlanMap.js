@@ -139,7 +139,8 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, onPickDay, 
     }
     const strongIfFocused = (strong, faint, all) =>
       focusDay === null ? all : ["case", ["==", ["get", "day"], focusDay], strong, faint];
-    map.setPaintProperty("routes-line", "line-opacity", strongIfFocused(0.95, 0.16, 0.6));
+    // With a day picked, only that day's route is drawn.
+    map.setPaintProperty("routes-line", "line-opacity", strongIfFocused(0.95, 0, 0.6));
     map.setPaintProperty("routes-edge", "line-opacity", strongIfFocused(0.9, 0, 0.5));
   }, [ready, signature, focusDay, activeId, hoverId]);
 

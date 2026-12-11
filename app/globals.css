@@ -643,7 +643,10 @@ button:disabled { cursor: default; }
   display: none; white-space: nowrap; height: 28px; padding: 0 12px; border-radius: 999px; align-items: center;
   background: #fff; color: var(--ink); font-weight: 600; font-size: 13px; box-shadow: var(--e1);
 }
-.pin-dim { opacity: 0.45; }
+/* With a day picked, the other days' pins leave the map (the class name is from when they only dimmed). */
+/* !important because the map library writes its own opacity onto each pin. */
+.pin-dim { opacity: 0 !important; pointer-events: none; }
+.pin-dim.pin-hover { opacity: 1 !important; }
 .pin-dim b { transform: scale(0.72); }
 .pin-named span, .pin-active span, .pin-hover span { display: inline-flex; }
 .pin-hover, .pin-active { z-index: 3; opacity: 1; }
@@ -1022,3 +1025,12 @@ button:disabled { cursor: default; }
   .views-mc .cal-head { position: sticky; top: var(--stick); z-index: 3; margin: 0 -12px; padding: 10px 16px; background: var(--bg); }
 }
 @media (max-width: 699px) { .cal-switch { display: none; } }
+
+/* ---------- the calendar scrolls when the day does not fit ----------
+   Each hour keeps a readable height. On a tall screen the whole day still
+   fits; on a shorter one the grid scrolls on its own, and the page behind
+   it stays still. */
+.board-cal .fc-scroller { overflow: hidden auto !important; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(28, 25, 23, 0.2) transparent; }
+.board-cal .fc-scroller-harness .fc-scroller:not(.fc-scroller-liquid-absolute) { overflow: hidden !important; }
+.board-cal .fc-timegrid-slot { height: 26px; }
+@media (max-width: 999px) { .views-mc .board-cal { height: auto; } .views-mc .cal-grid { height: 900px; } }
