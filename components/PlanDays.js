@@ -90,6 +90,8 @@ function Day({ day, days, members, onMove, drag }) {
                   onDragEnd={onMove ? drag.end : undefined}
                 >
                   <time>{formatTime(card.start_min)}</time>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {card.image_url ? <img className="stop-photo" src={card.image_url} alt="" loading="lazy" draggable={false} /> : <span className="stop-photo" />}
                   <div className="stop-text">
                     <strong>{card.name}</strong>
                     <span>{[card.area, formatSpan(card.duration_min)].filter(Boolean).join(", ")}</span>

@@ -9,6 +9,7 @@ import { linkSource } from "@/lib/links";
 import { listNames } from "@/lib/people";
 import { ClockIcon, CloseIcon, HeartIcon, PinIcon, UndoIcon } from "./Icons";
 import MapThumb from "./MapThumb";
+import Photo from "./Photo";
 import { Avatar } from "./People";
 
 const SWIPE_DISTANCE = 96; // how far a card must be dragged to count as a vote
@@ -112,7 +113,7 @@ export default function VoteDeck({ trip, cards, me, onVote, onDone }) {
           onPointerCancel={onPointerUp}
         >
           <div className="swipe-map">
-            <MapThumb lat={card.lat} lng={card.lng} />
+            {card.image_url ? <Photo card={card} /> : <MapThumb lat={card.lat} lng={card.lng} />}
             <span className="tag tag-solid">{CATEGORY_LABELS[card.category] || "Other"}</span>
             {leaning && <span className={`stamp stamp-${leaning}`}>{leaning === "like" ? "Like" : "Skip"}</span>}
           </div>

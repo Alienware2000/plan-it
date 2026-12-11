@@ -5,6 +5,7 @@ import { linkSource } from "@/lib/links";
 import { listNames } from "@/lib/people";
 import { HeartIcon } from "./Icons";
 import { Avatar, GroupRing } from "./People";
+import Photo from "./Photo";
 
 export default function ActivityCard({ card, members, me, onToggleLike, isNew }) {
   const likedByMe = card.likes.includes(me);
@@ -18,6 +19,7 @@ export default function ActivityCard({ card, members, me, onToggleLike, isNew })
 
   return (
     <article className={`card${isNew ? " card-new" : ""}`} id={`card-${card.id}`}>
+      {card.image_url && <Photo card={card} className="card-photo" />}
       <div className="card-top">
         <div className="card-tags">
           <span className="tag">{CATEGORY_LABELS[card.category] || "Other"}</span>

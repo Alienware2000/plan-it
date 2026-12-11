@@ -2,7 +2,9 @@
 // Run it with:  npm run seed
 // Running it again wipes the demo trip and starts it fresh.
 
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import { findPhoto } from "../lib/photos.js";
 
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
   auth: { persistSession: false },
@@ -49,7 +51,26 @@ function check({ data, error }) {
   return data;
 }
 
+// Photos for the demo cards. They are looked up once and remembered in
+// seed-photos.json, so seeding again is instant and does not depend on
+// the photo site being reachable (useful right before a demo).
+const PHOTO_FILE = new URL("./seed-photos.json", import.meta.url);
+
+async function loadPhotos() {
+  const photos = existsSync(PHOTO_FILE) ? JSON.parse(readFileSync(PHOTO_FILE, "utf8")) : {};
+  const missing = CARDS.filter((row) => !photos[row[0]]);
+  for (const [name, note, , , , , category] of missing) {
+    const photo = await findPhoto({ name, note, category }, "Tokyo, Japan");
+    if (photo) photos[name] = photo;
+    console.log(photo ? `Found a photo for ${name}` : `No photo for ${name}`);
+    await new Promise((done) => setTimeout(done, 9000)); // the photo site allows only a few lookups a minute
+  }
+  if (missing.length > 0) writeFileSync(PHOTO_FILE, JSON.stringify(photos, null, 2) + "\n");
+  return photos;
+}
+
 async function seed() {
+  const photos = await loadPhotos();
   check(await db.from("trips").delete().eq("id", TRIP_ID));
   check(
     await db.from("trips").insert({
@@ -72,6 +93,8 @@ async function seed() {
           trip_id: TRIP_ID,
           name, note, area, address, lat, lng, category, budget, duration_min, hours, suggested_by, source_link,
           source_kind: "seed",
+          image_url: photos[name]?.url || null,
+          image_page: photos[name]?.page || null,
           verified: true,
           created_at: new Date(now - (CARDS.length - i) * 3600_000).toISOString(),
         }))

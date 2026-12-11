@@ -210,6 +210,8 @@ export default function PlanMap({ days }) {
                         <strong>{card.name}</strong>
                         <span>{formatTime(card.start_min)}, {[card.area, formatSpan(card.duration_min)].filter(Boolean).join(", ")}</span>
                       </span>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {card.image_url && <img className="mapstop-photo" src={card.image_url} alt="" loading="lazy" />}
                     </button>
                   </li>
                 ))}
