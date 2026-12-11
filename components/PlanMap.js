@@ -26,6 +26,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
   const pins = useRef({});        // card id -> { marker, day, card }
   const pickStop = useRef(onPickStop);
   const [ready, setReady] = useState(false);
+  const [size, setSize] = useState("");     // the map's width and height, so the camera refits when its panel changes
 
   useEffect(() => { pickStop.current = onPickStop; });
 
@@ -146,12 +147,28 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, signature, focusDay, activeId, hoverId, Object.keys(changed).join()]);
 
+  // ----- notice when the map's panel changes size (a view was switched on or off, the window was resized) -----
+  useEffect(() => {
+    if (!box.current) return;
+    let wait;
+    const watcher = new ResizeObserver(() => {
+      clearTimeout(wait);
+      wait = setTimeout(() => {
+        mapRef.current?.resize();
+        setSize(`${Math.round(box.current.clientWidth / 24)}x${Math.round(box.current.clientHeight / 24)}`);
+      }, 180);
+    });
+    watcher.observe(box.current);
+    return () => { clearTimeout(wait); watcher.disconnect(); };
+  }, []);
+
   // ----- move the camera: to the selected stop, else to fit the day in focus, else the whole trip -----
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
     const wide = box.current.clientWidth >= 560;
-    const padding = wide ? { top: 96, bottom: 70, left: 70, right: 110 } : { top: 64, bottom: 36, left: 36, right: 64 };
+    const short = box.current.clientHeight < 460; // a small laptop window: less room around the pins, less tilt
+    const padding = wide && !short ? { top: 96, bottom: 70, left: 70, right: 110 } : { top: 64, bottom: 36, left: 44, right: 96 };
 
     const active = activeId && pins.current[activeId];
     if (active) {
@@ -167,11 +184,11 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
       if (focusDay === null || pin.day === focusDay) bounds.extend([pin.card.lng, pin.card.lat]);
     }
     if (bounds.isEmpty()) return;
-    const tilted = focusDay !== null;
+    const tilted = focusDay !== null && !short;
     const camera = map.cameraForBounds(bounds, { padding, maxZoom: 14.5, bearing: tilted ? -14 : 0 });
     map.easeTo({ ...camera, pitch: tilted ? 46 : 0, duration: 1300, essential: true });
      
-  }, [ready, signature, focusDay, activeId]);
+  }, [ready, signature, focusDay, activeId, size]);
 
   return (
     <div className={ready ? "planmap planmap-ready" : "planmap"}>

@@ -1072,3 +1072,34 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .stop.just-moved, .cal-stop.just-moved { animation: changed-ring 1500ms linear; }
 }
+
+/* ---------- a slimmer heading when the list is off (laptops) ----------
+   Map and calendar need the height. So the heading is one row: title, the
+   actions, the unlock button (no banner), and the view switches. */
+@media (min-width: 1000px) {
+  .views-mc .board-head, .views-m .board-head, .views-c .board-head { padding-top: 12px; padding-bottom: 12px; gap: 8px 12px; }
+  .views-mc .plan-head, .views-m .plan-head, .views-c .plan-head { flex: 0 1 auto; gap: 16px; }
+  .views-mc .plan-actions .btn, .views-mc .plan-actions .btn-quiet,
+  .views-m .plan-actions .btn, .views-m .plan-actions .btn-quiet,
+  .views-c .plan-actions .btn, .views-c .plan-actions .btn-quiet { min-width: 0; }
+  .views-mc .unlock, .views-m .unlock, .views-c .unlock { flex: 0 0 auto; order: 2; padding: 0; background: none; }
+  .views-mc .unlock div, .views-m .unlock div, .views-c .unlock div { display: none; }
+  .views-mc .unlock .btn, .views-m .unlock .btn, .views-c .unlock .btn { background: var(--tint-marigold); color: var(--ink); }
+  .views-mc .panes, .views-m .panes, .views-c .panes { order: 3; margin-left: auto; }
+  .views-mc .suggestions, .views-mc .form-error { order: 4; flex: 1 1 100%; margin: 0; }
+}
+
+/* A short window (a small laptop, or a zoomed-in browser): tighter bars so the
+   map and calendar keep as much of the height as possible. */
+@media (min-width: 1000px) and (max-height: 760px) {
+  .next { padding-top: 4px; padding-bottom: 4px; }
+  .views-mc .board-head, .views-m .board-head, .views-c .board-head { padding-top: 8px; padding-bottom: 8px; }
+  .views-mc .plan-head h1, .views-m .plan-head h1, .views-c .plan-head h1 { font-size: 24px; line-height: 28px; }
+  .board-cal { padding-top: 8px; }
+  .cal-head { padding-bottom: 8px; }
+  .cal-title h2 { font-size: 22px; line-height: 26px; }
+  .cal-day { grid-auto-flow: column; justify-content: center; align-items: center; gap: 8px; padding: 6px 0; }
+  .cal-day b { min-width: 0; height: auto; font-size: 16px; }
+}
+/* Beside the calendar the map is narrower, so the day buttons stay on one row (they scroll sideways if needed). */
+.views-mc .daypick, .views-imc .daypick { flex-wrap: nowrap; }

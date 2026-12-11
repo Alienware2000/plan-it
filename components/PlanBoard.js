@@ -51,13 +51,17 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
     setShow(next);
   }
 
-  // If the window is made narrower while three views are on, the list steps aside.
+  // A wide screen starts with all three views: list, map and calendar.
+  // If the window is made narrower while three are on, the list steps aside.
   useEffect(() => {
     const fit = () => {
       if (window.innerWidth < ROOM_FOR_THREE) setShow((now) => (now.ideas && now.calendar && now.map ? { ...now, ideas: false } : now));
     };
+    const start = requestAnimationFrame(() => {
+      if (window.innerWidth >= ROOM_FOR_THREE) setShow({ ideas: true, calendar: true, map: true });
+    });
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    return () => { cancelAnimationFrame(start); window.removeEventListener("resize", fit); };
   }, []);
 
   // ----- show what just changed -----

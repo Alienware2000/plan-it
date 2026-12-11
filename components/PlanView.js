@@ -295,7 +295,7 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
           <div>
             <strong>Share this plan with the group and keep it updated. $12 covers everyone.</strong>
           </div>
-          <a className="btn" href={checkoutUrl} target="_blank" rel="noreferrer">Unlock this trip · $12</a>
+          <a className="btn" href={checkoutUrl} target="_blank" rel="noreferrer" title="Share this plan with the group and keep it updated. $12 covers everyone.">Unlock this trip · $12</a>
         </div>
       )}
     </>
