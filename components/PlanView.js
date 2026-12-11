@@ -11,7 +11,7 @@ import { CheckIcon, LinkIcon } from "./Icons";
 import PlanDays from "./PlanDays";
 import PlanMap from "./PlanMap";
 
-export default function PlanView({ trip, cards, onChanged, onOpenVote }) {
+export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVote }) {
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");   // short message after a move
@@ -110,6 +110,17 @@ export default function PlanView({ trip, cards, onChanged, onOpenVote }) {
         </div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
+
+      {/* Checkout: just a link to Stripe's own payment page. No payment code lives in this app. */}
+      {checkoutUrl && (
+        <div className="unlock">
+          <div>
+            <strong>Happy with the plan?</strong>
+            <span>Unlock it to keep it for the trip. One payment covers the whole group.</span>
+          </div>
+          <a className="btn btn-hi" href={checkoutUrl} target="_blank" rel="noreferrer">Unlock this trip, $12</a>
+        </div>
+      )}
 
       {show === "map" && <PlanMap days={days} />}
       {show === "calendar" && <PlanDays days={days} members={trip.members} bank={bank} onMove={move} />}

@@ -28,7 +28,7 @@ function formatDates(start, end) {
   return `${first} to ${last}, ${b.getFullYear()}`;
 }
 
-export default function TripApp({ tripId }) {
+export default function TripApp({ tripId, checkoutUrl }) {
   const [data, setData] = useState(null);       // { trip, cards, messages }
   const [missing, setMissing] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -280,7 +280,7 @@ export default function TripApp({ tripId }) {
         </main>
 
         <main className="planning">
-          <PlanView trip={trip} cards={cards} onChanged={refresh} onOpenVote={() => go("vote")} />
+          <PlanView trip={trip} cards={cards} checkoutUrl={checkoutUrl} onChanged={refresh} onOpenVote={() => go("vote")} />
         </main>
       </div>
 

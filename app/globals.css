@@ -505,7 +505,7 @@ button:disabled { cursor: default; }
 .plan-head h1 { font-family: var(--display); font-size: clamp(30px, 5vw, 40px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
 .plan-head p { color: var(--slate); margin-top: 4px; }
 
-.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 22px; align-items: start; }
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 12px; margin-top: 22px; align-items: start; }
 .day { border: 1.5px solid var(--line); border-radius: 18px; padding: 16px; background: var(--paper); }
 .day-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .day-head h2 { font-family: var(--display); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
@@ -667,3 +667,14 @@ button:disabled { cursor: default; }
 
 .stop-photo { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--fog); }
 .mapstop-photo { flex: none; margin-left: auto; width: 48px; height: 48px; border-radius: 10px; object-fit: cover; }
+
+/* ---------- checkout ---------- */
+
+.unlock {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  margin-top: 18px; padding: 14px 14px 14px 18px; border-radius: 18px; background: var(--fog);
+}
+.unlock div { display: grid; gap: 2px; }
+.unlock strong { font-family: var(--display); font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+.unlock span { color: var(--slate); font-size: 14px; }
+.unlock .btn { text-decoration: none; height: 46px; }
