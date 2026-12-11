@@ -160,7 +160,7 @@ export default function StartTrip() {
   return (
     <div className="start">
       <h2>Import your WhatsApp group chat</h2>
-      <p className="start-lead">Plan-It reads the chat and turns every place your friends named into a card.</p>
+      <p className="start-lead">PLAN-IT reads the chat and turns every place your friends named into a card.</p>
       <ExportSteps />
       <label className="btn btn-big file-btn">
         Choose the exported file

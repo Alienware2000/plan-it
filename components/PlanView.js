@@ -13,6 +13,10 @@ import PlanBoard from "./PlanBoard";
 
 const STAGES = ["Grouping by neighborhood…", "Checking opening hours…", "Timing each day…"];
 
+// Pricing is not decided yet, so the "Unlock this trip" checkout is hidden.
+// Set this to true to show it again (it only ever links to Stripe's own page).
+const SHOW_PRICING = false;
+
 export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOpenVote }) {
   // The organizer builds and changes the plan. Everyone else only looks at it.
   const organizer = organizerOf(trip);
@@ -216,7 +220,7 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
         <PhotoFan cards={[...cards].sort((a, b) => b.likes.length - a.likes.length)} />
         <h1>{canEdit ? "Ready when the votes are in" : "No plan yet"}</h1>
         <p>
-          Plan-It takes the ideas the group liked most, puts places that are near each other
+          PLAN-IT takes the ideas the group liked most, puts places that are near each other
           on the same day, and times each day around opening hours and travel.
         </p>
         <p className="plan-count">
@@ -290,7 +294,7 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
       )}
 
       {/* Checkout: just a link to Stripe's own payment page. No payment code lives in this app. */}
-      {checkoutUrl && canEdit && (
+      {SHOW_PRICING && checkoutUrl && canEdit && (
         <div className="unlock">
           <div>
             <strong>Share this plan with the group and keep it updated. $12 covers everyone.</strong>

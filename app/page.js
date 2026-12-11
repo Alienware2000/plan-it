@@ -24,7 +24,7 @@ export default async function Home() {
     <div className="home grain">
       <div className="home-in">
       <header className="home-top">
-        <span className="wordmark">Plan-It</span>
+        <span className="wordmark"><img src="/logo.png" alt="" width="32" height="32" />PLAN-IT</span>
         <DemoButton />
       </header>
       <main className="home-main">
@@ -32,7 +32,7 @@ export default async function Home() {
           <h1 className="display-xl">Get the trip out of the group chat.</h1>
           <p>
             Friends send places, links and screenshots. Each one becomes a card,
-            the group votes, and Plan-It drafts days you can actually pull off.
+            the group votes, and PLAN-IT drafts days you can actually pull off.
           </p>
           <ol className="home-steps">
             <li><b>Collect</b> Every idea lands in one Activity Bank.</li>

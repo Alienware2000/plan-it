@@ -12,14 +12,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { formatTime } from "@/lib/cards";
-import { dayColor } from "@/lib/itinerary";
+import { formatSpan, formatTime } from "@/lib/cards";
+import { SETTINGS, dayColor, distanceKm, travelMinutes } from "@/lib/itinerary";
 import { MAP_STYLE, arc, prepareMap } from "@/lib/mapstyle";
 
 const weekday = (day, length = "long") => day.date.toLocaleDateString("en-US", { weekday: length, timeZone: "UTC" });
 const located = (card) => card.lat != null && card.lng != null;
 
-export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {}, onPickDay, onPickStop }) {
+export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {}, trying = null, onTryDay, onStopTrying, suggesting, onPickDay, onPickStop }) {
   const box = useRef(null);       // the <div> the map draws into
   const mapRef = useRef(null);    // the MapLibre map
   const libRef = useRef(null);    // the MapLibre library, once loaded
@@ -62,7 +62,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
         map.addLayer({
           id: "routes-line", type: "line", source: "routes",
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#2D3F73", "line-width": 3.5, "line-opacity": 0.6 },
+          paint: { "line-color": "#2B3A6E", "line-width": 3.5, "line-opacity": 0.6 },
         });
         // The map credit starts opened out, which covers a lot of a phone. Fold it to its "i" button.
         const credit = box.current?.querySelector(".maplibregl-ctrl-attrib");
@@ -147,6 +147,51 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, signature, focusDay, activeId, hoverId, Object.keys(changed).join()]);
 
+  // ----- an idea being tried on the map -----
+  // For each day, the planned stop closest to the idea and how long the trip is.
+  const reach = !trying ? [] : days.map((day) => {
+    const stops = day.stops.filter(located);
+    if (stops.length === 0) return { day, stop: null };
+    const stop = stops.reduce((best, card) => (distanceKm(trying, card) < distanceKm(trying, best) ? card : best));
+    const km = distanceKm(trying, stop);
+    return { day, stop, km, minutes: travelMinutes(trying, stop), walk: km < SETTINGS.walkUnderKm };
+  });
+  const closest = reach.filter((r) => r.stop).sort((a, b) => a.km - b.km)[0] || null;
+  const closestKey = closest ? `${closest.day.index}:${closest.stop.id}` : "";
+
+  // Its pin (dashed, so it reads as "not in the plan yet") and a dashed line to the closest stop.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    if (!map.getSource("try")) {
+      map.addSource("try", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: "try-line", type: "line", source: "try", layout: { "line-cap": "round" }, paint: { "line-color": "#D9822B", "line-width": 3, "line-dasharray": [0.5, 2] } });
+    }
+    const line = trying && closest
+      ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[trying.lng, trying.lat], [closest.stop.lng, closest.stop.lat]] } }]
+      : [];
+    map.getSource("try").setData({ type: "FeatureCollection", features: line });
+    if (!trying) return;
+
+    const pin = document.createElement("div");
+    pin.className = "pin pin-try";
+    const face = document.createElement("b");
+    if (trying.image_url) {
+      const photo = document.createElement("img");
+      photo.src = trying.image_url;
+      photo.alt = "";
+      face.append(photo);
+    } else {
+      face.textContent = "?";
+    }
+    const name = document.createElement("span");
+    name.textContent = trying.name;
+    pin.append(face, name);
+    const marker = new libRef.current.Marker({ element: pin, anchor: "left", offset: [-18, 0] }).setLngLat([trying.lng, trying.lat]).addTo(map);
+    return () => marker.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, trying?.id, closestKey]);
+
   // ----- notice when the map's panel changes size (a view was switched on or off, the window was resized) -----
   useEffect(() => {
     if (!box.current) return;
@@ -170,6 +215,18 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     const short = box.current.clientHeight < 460; // a small laptop window: less room around the pins, less tilt
     const padding = wide && !short ? { top: 96, bottom: 70, left: 70, right: 110 } : { top: 64, bottom: 36, left: 44, right: 96 };
 
+    // An idea is being tried: show it together with the day it is closest to.
+    if (trying) {
+      const around = new libRef.current.LngLatBounds();
+      around.extend([trying.lng, trying.lat]);
+      for (const pin of Object.values(pins.current)) {
+        if (!closest || pin.day === closest.day.index) around.extend([pin.card.lng, pin.card.lat]);
+      }
+      const view = map.cameraForBounds(around, { padding: { ...padding, bottom: padding.bottom + 150 }, maxZoom: 15 });
+      map.easeTo({ ...view, pitch: 0, bearing: 0, duration: 1200, essential: true });
+      return;
+    }
+
     const active = activeId && pins.current[activeId];
     if (active) {
       map.flyTo({
@@ -188,12 +245,37 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     const camera = map.cameraForBounds(bounds, { padding, maxZoom: 14.5, bearing: tilted ? -14 : 0 });
     map.easeTo({ ...camera, pitch: tilted ? 46 : 0, duration: 1300, essential: true });
      
-  }, [ready, signature, focusDay, activeId, size]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, signature, focusDay, activeId, size, trying?.id, closestKey]);
 
   return (
     <div className={ready ? "planmap planmap-ready" : "planmap"}>
       <div className="planmap-canvas" ref={box} />
       {!ready && <p className="planmap-loading">Loading the map <span className="dots"><i /><i /><i /></span></p>}
+
+      {trying && (
+        <div className="try-card" role="dialog" aria-label={`${trying.name} on the map`}>
+          <div className="try-text">
+            <strong>{trying.name}</strong>
+            <span>
+              {closest
+                ? `Not in the plan yet. Closest to ${closest.stop.name} on ${weekday(closest.day)}: ${formatSpan(closest.minutes)} ${closest.walk ? "walk" : "by train"}.`
+                : "Not in the plan yet."}
+            </span>
+          </div>
+          <button className="try-close" onClick={onStopTrying} aria-label="Close">×</button>
+          <div className="try-days" role="group" aria-label={suggesting ? "Suggest a day" : "Add to a day"}>
+            <em>{suggesting ? "Suggest for" : "Add to"}</em>
+            {reach.map((r) => (
+              <button key={r.day.index} className={closest && r.day.index === closest.day.index ? "on" : ""} onClick={() => onTryDay(r.day.index)}>
+                <i className="day-dot" style={{ "--day": dayColor(r.day.index) }} />
+                {weekday(r.day, "short")}
+                {r.stop && <small>{formatSpan(r.minutes)}</small>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="daypick" role="group" aria-label="Jump to a day">
         <button className={focusDay === null ? "on" : ""} onClick={() => onPickDay(null)}>Whole trip</button>

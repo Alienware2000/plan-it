@@ -31,7 +31,7 @@ export default function UpdateFromChat({ tripId, onClose }) {
           <ImportRun tripId={tripId} messages={messages.slice(-MOST)} total={messages.length} doneLabel="Done" onDone={onClose} />
         ) : (
           <div className="start">
-            <p>Export the chat again and choose the new file. Only messages Plan-It has not read before are added.</p>
+            <p>Export the chat again and choose the new file. Only messages PLAN-IT has not read before are added.</p>
             <ExportSteps />
             <label className="btn btn-big file-btn">
               Choose the exported file

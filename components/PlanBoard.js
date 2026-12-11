@@ -94,6 +94,33 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
     return () => clearTimeout(clear);
   }, [changed.turn]);
 
+  // ----- trying an idea on the map -----
+  // An idea that is not in the plan can be dropped on the map (or its pin
+  // button pressed). The map then shows where it is next to the planned stops
+  // and offers the days to add it to.
+  const [trying, setTrying] = useState(null);
+  const tryCard = (bank || []).find((card) => card.id === trying && card.lat != null) || null;
+  function tryOnMap(cardId) {
+    stopPlaying();
+    setActiveId(null);
+    setFocusDay(null);
+    setTrying(cardId);
+    boardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });   // bring the whole map into view
+  }
+  function addTried(dayIndex) {
+    if (!tryCard) return;
+    onMove(tryCard.id, dayIndex);
+    setTrying(null);
+    setFocusDay(dayIndex);
+  }
+  // A row dragged from the timed list ("Still in the bank") and dropped on the map.
+  function droppedOnMap(event) {
+    const id = event.dataTransfer.getData("text/plain");
+    if (!(bank || []).some((card) => card.id === id)) return;
+    event.preventDefault();
+    tryOnMap(id);
+  }
+
   const hush = (ms = 1100) => { quietUntil.current = Date.now() + ms; };
   const scrollTo = (element) => { hush(); element?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
 
@@ -105,6 +132,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
   // A stop was clicked, in the timeline ("list") or on the map ("map").
   function pickStop(card, from) {
     stopPlaying();
+    setTrying(null);
     const again = activeId === card.id;
     setActiveId(again ? null : card.id);
     setFocusDay(card.day_index);
@@ -114,6 +142,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
   // A day button on the map was clicked. `null` means the whole trip.
   function pickDay(index) {
     stopPlaying();
+    setTrying(null);
     setActiveId(null);
     setFocusDay(index);
     hush();
@@ -182,7 +211,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
     };
   }, [show.ideas, show.map, show.calendar]);
 
-  const board = { focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying, changed: changed.ids };
+  const board = { focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying, changed: changed.ids, tryOnMap: onMove ? tryOnMap : null };
 
   // Which views are on, as a class: "views-im" is the usual list beside the
   // map, "views-imc" adds the calendar, "views-mc" is map and calendar, and so on.
@@ -204,8 +233,8 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
           ))}
         </fieldset>
       </div>
-      <div className="board-map">
-        <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} changed={changed.ids} onPickDay={pickDay} onPickStop={pickStop} />
+      <div className="board-map" onDragOver={onMove ? (event) => event.preventDefault() : undefined} onDrop={onMove ? droppedOnMap : undefined}>
+        <PlanMap trying={tryCard} onTryDay={addTried} onStopTrying={() => setTrying(null)} suggesting={suggesting} days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} changed={changed.ids} onPickDay={pickDay} onPickStop={pickStop} />
       </div>
       {show.calendar && (
         <div className="board-cal">
@@ -215,7 +244,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
       <div className="board-days">
         {/* Beside the calendar, the organizer's list shows the ideas still waiting; otherwise, the timed days. */}
         {show.calendar && onMove
-          ? <PlanIdeas bank={bank} days={days} onMove={onMove} suggesting={suggesting} />
+          ? <PlanIdeas bank={bank} days={days} onMove={onMove} onTry={tryOnMap} tryingId={tryCard?.id} suggesting={suggesting} />
           : <PlanDays days={days} bank={bank} onMove={onMove} suggesting={suggesting} board={board} />}
         {children}
       </div>

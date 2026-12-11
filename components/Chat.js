@@ -190,7 +190,7 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
               <div className="msg msg-first">
                 <span className="avatar avatar-app" style={{ width: 28, height: 28, fontSize: 12 }}>P</span>
                 <div className="msg-body">
-                  <span className="msg-name">Plan-It</span>
+                  <span className="msg-name">PLAN-IT</span>
                   <div className="bubble"><span className="bubble-text">We couldn&apos;t open that one. What&apos;s the place called?</span></div>
                 </div>
               </div>

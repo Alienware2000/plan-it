@@ -23,6 +23,15 @@ function weekdayName(date) {
 
 // "15 min walk" or "25 min by train", using the same rule as the planner:
 // short hops are walked, longer ones are a train ride.
+function PinIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </svg>
+  );
+}
+
 export function hopText(previous, card) {
   if (!located(previous) || !located(card)) return `${formatSpan(card.travel_min)} travel`;
   const walked = distanceKm(previous, card) < SETTINGS.walkUnderKm;
@@ -175,6 +184,9 @@ export default function PlanDays({ days, bank = [], onMove, suggesting, board })
                   <strong>{card.name}</strong>
                   <span>{card.plan_note || "Added after the plan was built"}</span>
                 </div>
+                {board.tryOnMap && card.lat != null && (
+                  <button className="idea-pin" onClick={() => board.tryOnMap(card.id)} aria-label={`See ${card.name} on the map`} title="See on the map"><PinIcon /></button>
+                )}
                 <MoveMenu card={card} days={days} onMove={onMove} suggesting={suggesting} />
               </li>
             ))}

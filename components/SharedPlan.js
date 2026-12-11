@@ -15,7 +15,7 @@ export default function SharedPlan({ trip, cards }) {
 
   const head = (
     <header className="shared-head">
-      <span className="wordmark">Plan-It</span>
+      <span className="wordmark"><img src="/logo.png" alt="" width="32" height="32" />PLAN-IT</span>
       <h1 className="display-xl">{trip.name}</h1>
       <p>{trip.destination}, {format(trip.start_date)} to {format(trip.end_date)}. {cards.length} stops the group voted for.</p>
       <div className="shared-people">

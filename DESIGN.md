@@ -1,45 +1,51 @@
-# Plan-It DESIGN.md
+# PLAN-IT DESIGN.md
 Read this before building or changing any UI. If a choice is not here, pick the quieter option.
-Restyle only. Do not change functionality, routes or data.
+The look follows the team's slide deck: same logo, same typeface, same colors.
 
 ## The look in one line
-A friend's well-kept travel journal in late-afternoon light. Photos of the places carry the warmth. The chrome stays quiet.
+Calm and clean, like the slides: an off-white page, white cards, bold dark type, one deep green. Photos of the places carry the color. The chrome stays quiet.
 
 ## Principles
 1. Photos are the hero. Every Activity Card, vote card and map pin leads with the place photo.
 2. Motion is spent on two moments only: a message becoming a card, and "Make the plan". Everything else is instant.
 3. Written by a friend. Short, warm, specific copy. No hype.
-4. Dense views stay legible. Calendar and map use the UI font, small type, no decoration.
+4. Dense views stay legible. Calendar and map use small type and no decoration.
 5. Every default is a decision. Never ship a library default unstyled.
 6. Feedback at the point of action. Buttons answer. Toasts are for async results and undo only.
 
+## Brand
+The name is written PLAN-IT, in capitals, bold, next to the logo (public/logo.png: a globe inside a chat bubble on a dark green square).
+Tagline: "Out of the chat, into the world."
+
 ## Color (light mode only; color-scheme: light)
---bg: #FFFCF7          page
+--bg: #F6F6F2          page
 --surface: #FFFFFF     cards, sheets
---sunk: #F4EFE7        inputs, placeholders, empty blocks
---ink: #1C1917         primary text, primary button
---ink-2: #57514B       secondary text
---ink-3: #8A827A       metadata only, 13px and up, never body
---hairline: rgba(28,25,23,0.06)
---marigold: #F5B83D    highlights, new-item ring, selected day
---petal: #F4A7C0       avatars, playful accents
---dusk: #2D3F73        links, focus ring, map route, selected state
---clover: #2F8F5B      like, success
---cherry: #D93A4A      pass, destructive, errors
-Tints for calendar blocks: marigold #FDF1D6, petal #FCE6EE, dusk #E3E7F2.
-Marigold is an accent, not a fill for every button. The primary button is ink.
-Never: purple, indigo, violet, terracotta, sage, beige backgrounds, gradient fills on UI.
+--sunk: #ECEDE7        inputs, placeholders, empty blocks
+--ink: #141A17         primary text
+--ink-2: #55605A       secondary text
+--ink-3: #7C857F       metadata only, 13px and up, never body
+--hairline: rgba(20,26,23,0.09)
+--forest: #1E3B2C      the brand green: primary button, selected tab, selected chip
+--marigold: #D9822B    orange: highlights, new-item ring, an idea being tried on the map
+--petal: #C2577A       rose accents
+--dusk: #2B3A6E        navy: links, focus ring, map route
+--clover: #2E7D57      like, success
+--cherry: #E4493B      pass, destructive, errors
+Tints for calendar blocks: #FBEFD9, #F7E1E8, #E2E5F1, #E3EBE5, #FBE3E0.
+(The variable names marigold, petal and dusk are from the first design; the values are the slide colors.)
+Orange is an accent, not a fill for every button. The primary button is forest green.
+Never: purple, violet, gradient fills on UI, emoji, colored stripes down the side of a card.
 
 ## Type
-Display: Newsreader, italic. UI: Figtree. Load both with next/font/google.
-display-xl  Newsreader italic 400, 56/60, -0.02em   (landing, share page hero)
-display     Newsreader italic 400, 36/40, -0.015em  (trip title, page titles)
-title       Newsreader italic 500, 24/30, -0.01em   (day headers, sheet titles)
-heading     Figtree 600, 18/24, -0.01em
-body        Figtree 400, 16/24
-body-sm     Figtree 400, 14/20
-label       Figtree 600, 13/16
-eyebrow     Figtree 600, 11/14, +0.08em, uppercase, at most one per screen
+One typeface: Inter, loaded with next/font/google. Headings are Inter in bold.
+display-xl  Inter 700, 56/60, -0.02em   (landing, share page hero)
+display     Inter 700, 36/40, -0.015em  (trip title, page titles)
+title       Inter 700, 24/30, -0.01em   (day headers, sheet titles)
+heading     Inter 600, 18/24, -0.01em
+body        Inter 400, 16/24
+body-sm     Inter 400, 14/20
+label       Inter 600, 13/16
+eyebrow     Inter 600, 11/14, +0.08em, uppercase, at most one per screen
 Numbers: font-variant-numeric: tabular-nums wherever counts, times or prices change.
 Serif only at 24px and up. Never serif inside calendar blocks, chips or buttons.
 
@@ -58,7 +64,7 @@ Use shadow and the hairline, not solid borders. Only floating things get shadow.
 Translucent blur only on the floating nav pill and map controls.
 
 ## Components
-Button primary: ink background, white text, pill, 48px tall, Figtree 600 15px, :active scale(.97) 140ms.
+Button primary: ink background, white text, pill, 48px tall, Inter 600 15px, :active scale(.97) 140ms.
 Button secondary: white background, ink text, e1. Ghost: no background, ink-2 text.
 Activity Card: 4:5 photo (radius 14) at the top of a 20-radius card. Name in heading. Area in body-sm ink-2.
   At most two chips (budget, duration). "from Maya" with avatar at the bottom. Like count as a small number

@@ -49,9 +49,9 @@ export default function PlanCalendar({ days, activeId, changed = {}, focusDay, o
   const calendar = useRef(null);
 
   // What is showing: `span` days (1 or 3) starting at trip day `from`.
-  // A small screen starts on one day so the columns stay readable.
+  // It starts on three days, on phones too; the Day button shows one at a time.
   const most = Math.min(3, days.length);
-  const [span, setSpan] = useState(() => (window.innerWidth < 1180 ? 1 : most));
+  const [span, setSpan] = useState(most);
   const [from, setFrom] = useState(0);
   const last = days.length - span; // the latest day the range can start on
   const start = Math.min(Math.max(from, 0), last);
