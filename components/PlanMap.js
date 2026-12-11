@@ -19,7 +19,7 @@ import { MAP_STYLE, arc, prepareMap } from "@/lib/mapstyle";
 const weekday = (day, length = "long") => day.date.toLocaleDateString("en-US", { weekday: length, timeZone: "UTC" });
 const located = (card) => card.lat != null && card.lng != null;
 
-export default function PlanMap({ days, focusDay, activeId, hoverId, onPickDay, onPickStop }) {
+export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {}, onPickDay, onPickStop }) {
   const box = useRef(null);       // the <div> the map draws into
   const mapRef = useRef(null);    // the MapLibre map
   const libRef = useRef(null);    // the MapLibre library, once loaded
@@ -136,13 +136,15 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, onPickDay, 
       element.classList.toggle("pin-named", pin.day === focusDay);
       element.classList.toggle("pin-active", id === activeId);
       element.classList.toggle("pin-hover", id === hoverId);
+      element.classList.toggle("pin-changed", changed[id] === "moved"); // the stop that just moved
     }
     const strongIfFocused = (strong, faint, all) =>
       focusDay === null ? all : ["case", ["==", ["get", "day"], focusDay], strong, faint];
     // With a day picked, only that day's route is drawn.
     map.setPaintProperty("routes-line", "line-opacity", strongIfFocused(0.95, 0, 0.6));
     map.setPaintProperty("routes-edge", "line-opacity", strongIfFocused(0.9, 0, 0.5));
-  }, [ready, signature, focusDay, activeId, hoverId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, signature, focusDay, activeId, hoverId, Object.keys(changed).join()]);
 
   // ----- move the camera: to the selected stop, else to fit the day in focus, else the whole trip -----
   useEffect(() => {

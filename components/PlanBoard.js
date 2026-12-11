@@ -60,6 +60,33 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
     return () => window.removeEventListener("resize", fit);
   }, []);
 
+  // ----- show what just changed -----
+  // Each time the plan arrives, compare it with the one before. A stop that
+  // went to another day (or joined the plan) is "moved"; one whose time
+  // shifted because of that is "timed". They are highlighted for a moment in
+  // the list, on the calendar and on the map. Nothing waits for this.
+  const places = {};
+  for (const day of days) for (const card of day.stops) places[card.id] = `${day.index}:${card.start_min}:${card.duration_min}`;
+  const placesKey = Object.entries(places).map(([id, place]) => `${id}:${place}`).join("|");
+  const [seen, setSeen] = useState({ key: placesKey, places });
+  const [changed, setChanged] = useState({ ids: {}, turn: 0 });
+  if (seen.key !== placesKey) {
+    const ids = {};
+    for (const [id, place] of Object.entries(places)) {
+      const before = seen.places[id];
+      if (before === place) continue;
+      ids[id] = !before || before.split(":")[0] !== place.split(":")[0] ? "moved" : "timed";
+    }
+    setSeen({ key: placesKey, places });
+    // A whole new plan (first build, or a rebuild) is not highlighted stop by stop.
+    const few = Object.keys(seen.places).length > 0 && Object.keys(ids).length <= 14;
+    setChanged({ ids: few ? ids : {}, turn: changed.turn + 1 });
+  }
+  useEffect(() => {
+    const clear = setTimeout(() => setChanged((now) => ({ ...now, ids: {} })), 1600);
+    return () => clearTimeout(clear);
+  }, [changed.turn]);
+
   const hush = (ms = 1100) => { quietUntil.current = Date.now() + ms; };
   const scrollTo = (element) => { hush(); element?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
 
@@ -148,7 +175,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
     };
   }, [show.ideas, show.map, show.calendar]);
 
-  const board = { focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying };
+  const board = { focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying, changed: changed.ids };
 
   // Which views are on, as a class: "views-im" is the usual list beside the
   // map, "views-imc" adds the calendar, "views-mc" is map and calendar, and so on.
@@ -171,11 +198,11 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
         </fieldset>
       </div>
       <div className="board-map">
-        <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} onPickDay={pickDay} onPickStop={pickStop} />
+        <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} changed={changed.ids} onPickDay={pickDay} onPickStop={pickStop} />
       </div>
       {show.calendar && (
         <div className="board-cal">
-          <PlanCalendar days={days} activeId={activeId} focusDay={focusDay} onShowDay={setFocusDay} playing={playing} onPlay={play} onStopPlaying={stopPlaying} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} onResize={onResize} />
+          <PlanCalendar days={days} activeId={activeId} changed={changed.ids} focusDay={focusDay} onShowDay={setFocusDay} playing={playing} onPlay={play} onStopPlaying={stopPlaying} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} onResize={onResize} />
         </div>
       )}
       <div className="board-days">

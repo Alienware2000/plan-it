@@ -1058,3 +1058,17 @@ button:disabled { cursor: default; }
 .suggestions span { flex: 1 1 220px; min-width: 0; }
 .suggestions b { font-weight: 600; }
 .suggestions .btn, .suggestions .btn-quiet { min-height: 44px; height: 44px; padding: 0 16px; font-size: 14px; }
+
+/* ---------- what just changed ----------
+   A stop that moved gets a marigold ring that fades, and a small settle.
+   Stops that were only re-timed around it get a fainter ring. It runs once
+   and blocks nothing: the plan is already saved and usable underneath. */
+@keyframes changed-ring { from { box-shadow: 0 0 0 3px var(--marigold); } to { box-shadow: 0 0 0 3px transparent; } }
+@keyframes timed-ring { from { box-shadow: 0 0 0 2px rgba(240, 182, 73, 0.55); } to { box-shadow: 0 0 0 2px transparent; } }
+@keyframes changed-settle { from { transform: scale(1.04); } to { transform: scale(1); } }
+.stop.just-moved, .cal-stop.just-moved { animation: changed-ring 1500ms var(--ease-out), changed-settle 320ms var(--ease-out); z-index: 2; }
+.stop.just-timed, .cal-stop.just-timed { animation: timed-ring 1100ms var(--ease-out); }
+.pin-changed b { animation: changed-ring 1500ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .stop.just-moved, .cal-stop.just-moved { animation: changed-ring 1500ms linear; }
+}

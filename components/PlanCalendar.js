@@ -43,7 +43,7 @@ const Arrow = ({ back }) => (
   </svg>
 );
 
-export default function PlanCalendar({ days, activeId, focusDay, onShowDay, playing, onPlay, onStopPlaying, onPickStop, onHover, onMoveTo, onMove, onResize }) {
+export default function PlanCalendar({ days, activeId, changed = {}, focusDay, onShowDay, playing, onPlay, onStopPlaying, onPickStop, onHover, onMoveTo, onMove, onResize }) {
   const cards = days.flatMap((day) => day.stops);
   const first = days[0].date;
   const calendar = useRef(null);
@@ -127,13 +127,13 @@ export default function PlanCalendar({ days, activeId, focusDay, onShowDay, play
             pinned: card.pinned_min != null && card.pinned_min === card.start_min,
           },
           // A visit under an hour only has room for its name; under an hour and a half, one line of it.
-          classNames: ["cal-stop", card.duration_min < 60 && "cal-short", card.duration_min < 90 && "cal-mid", card.id === activeId && "on"].filter(Boolean),
+          classNames: ["cal-stop", card.duration_min < 60 && "cal-short", card.duration_min < 90 && "cal-mid", card.id === activeId && "on", changed[card.id] && `just-${changed[card.id]}`].filter(Boolean),
         });
       });
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planKey, activeId, redraw]);
+  }, [planKey, activeId, redraw, Object.keys(changed).join()]);
 
   // A block was dropped somewhere new.
   async function dropped(info) {

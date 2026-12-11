@@ -87,7 +87,7 @@ function Day({ day, days, onMove, suggesting, drag, board }) {
             const previous = day.stops[i - 1];
             // Time left over between arriving and the stop starting (waiting for a place to open).
             const spare = previous ? card.start_min - (previous.start_min + previous.duration_min) - card.travel_min : 0;
-            const classes = ["stop", onMove && "stop-movable", board.activeId === card.id && "on", drag && drag.card.id === card.id && "stop-lifted"].filter(Boolean).join(" ");
+            const classes = ["stop", onMove && "stop-movable", board.activeId === card.id && "on", board.changed?.[card.id] && `just-${board.changed[card.id]}`, drag && drag.card.id === card.id && "stop-lifted"].filter(Boolean).join(" ");
             return (
               <li key={card.id}>
                 {previous && (
