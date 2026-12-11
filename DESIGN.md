@@ -47,7 +47,7 @@ body-sm     Inter 400, 14/20
 label       Inter 600, 13/16
 eyebrow     Inter 600, 11/14, +0.08em, uppercase, at most one per screen
 Numbers: font-variant-numeric: tabular-nums wherever counts, times or prices change.
-Serif only at 24px and up. Never serif inside calendar blocks, chips or buttons.
+Bold type only at 18px and up. Never bold display type inside calendar blocks or chips.
 
 ## Spacing and radius
 Spacing scale (px): 4, 8, 12, 16, 20, 24, 32, 40, 56, 80.
@@ -76,7 +76,7 @@ Chat bubble: friend = white e1, radius 20. Me = ink background, white text. Unde
   show a mini card (photo thumbnail + name), not a yellow pill.
 Vote card: full-bleed place photo, name in white display type over a bottom scrim, details below.
   "Pass" and "Into it" buttons underneath. No map on this screen.
-Day column (Plan): italic serif date header, stops as calendar blocks with a leading 8px colored dot,
+Day column (Plan): bold date header, stops as calendar blocks with a leading 8px colored dot,
   travel time between stops in ink-3. Day score (light, balanced, packed) as one small chip.
 Map pin: 36px round photo, 2px white ring, e1. Selected: 44px with dusk ring. Route line in dusk.
 Bottom sheet (phone): radius 28 top, grab handle 36x4 in ink-3, flick to dismiss.
