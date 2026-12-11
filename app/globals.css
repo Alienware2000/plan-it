@@ -969,4 +969,4 @@ button:disabled { cursor: default; }
   .cal-switch button { padding: 0 10px; font-size: 13px; }
   .cal-step button, .cal-play { width: 36px; height: 36px; }
 }
-@media (min-width: 1000px) and (max-width: 1439px) { .panes legend { display: none; } .panes label { padding: 0 10px 0 8px; } }
+@media (min-width: 1000px) and (max-width: 1500px) { .panes legend { display: none; } .panes label { padding: 0 10px 0 8px; } }
