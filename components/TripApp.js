@@ -1,0 +1,300 @@
+"use client";
+
+// The trip page. It loads the trip, keeps it fresh, and shows one of three
+// views: the Activity Bank (with the group chat), the chat alone on a phone,
+// or swipe-to-vote.
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CATEGORY_LABELS } from "@/lib/cards";
+import ActivityCard from "./ActivityCard";
+import Chat from "./Chat";
+import { ChatIcon, CheckIcon, GridIcon, HeartIcon, LinkIcon } from "./Icons";
+import { Avatar } from "./People";
+import VoteDeck from "./VoteDeck";
+
+const REFRESH_EVERY_MS = 2500;
+const VIEWS = ["ideas", "chat", "vote"];
+
+// "2027-05-14", "2027-05-18" -> "May 14 to 18, 2027"
+function formatDates(start, end) {
+  const a = new Date(`${start}T12:00:00`);
+  const b = new Date(`${end}T12:00:00`);
+  const month = (d) => d.toLocaleDateString("en-US", { month: "short" });
+  const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  const first = `${month(a)} ${a.getDate()}`;
+  const last = sameMonth ? `${b.getDate()}` : `${month(b)} ${b.getDate()}`;
+  return `${first} to ${last}, ${b.getFullYear()}`;
+}
+
+export default function TripApp({ tripId }) {
+  const [data, setData] = useState(null);       // { trip, cards, messages }
+  const [missing, setMissing] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [me, setMe] = useState(null);
+  const [askName, setAskName] = useState(false);
+  const [view, setView] = useState("ideas");
+  const [category, setCategory] = useState("all");
+  const [sort, setSort] = useState("likes");
+  const [newIds, setNewIds] = useState([]);     // cards that just arrived, shown highlighted
+  const [toast, setToast] = useState("");
+  const [copied, setCopied] = useState(false);
+  const knownIds = useRef(null);
+
+  // Load the trip, then again every few seconds so new cards and votes appear.
+  const refresh = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/trips/${tripId}`, { cache: "no-store" });
+      if (response.status === 404) return setMissing(true);
+      if (!response.ok) throw new Error();
+      const fresh = await response.json();
+      setOffline(false);
+      setData(fresh);
+
+      // Notice cards that were not there a moment ago.
+      const ids = fresh.cards.map((card) => card.id);
+      if (knownIds.current) {
+        const arrived = fresh.cards.filter((card) => !knownIds.current.has(card.id));
+        if (arrived.length > 0) {
+          setNewIds((list) => [...list, ...arrived.map((card) => card.id)]);
+          const who = arrived[0].suggested_by || "Someone";
+          setToast(arrived.length === 1 ? `${who} added ${arrived[0].name}` : `${arrived.length} new ideas added`);
+          setTimeout(() => setToast(""), 4000);
+          // Bring the new card into view so nobody has to hunt for it.
+          setTimeout(() => document.getElementById(`card-${arrived[0].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+          setTimeout(() => setNewIds((list) => list.filter((id) => !arrived.some((card) => card.id === id))), 6000);
+        }
+      }
+      knownIds.current = new Set(ids);
+    } catch {
+      setOffline(true);
+    }
+  }, [tripId]);
+
+  useEffect(() => {
+    refresh(); // eslint-disable-line react-hooks/set-state-in-effect
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh();
+    }, REFRESH_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  // Remember who is using this browser, and which view the link points to.
+  // (This can only be read once the page is in the browser, hence the effect.)
+  useEffect(() => {
+    const saved = localStorage.getItem(`plan-it:${tripId}:me`);
+    const fromLink = window.location.hash.slice(1);
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (saved) setMe(saved);
+    else setAskName(true);
+    if (VIEWS.includes(fromLink)) setView(fromLink);
+    /* eslint-enable react-hooks/set-state-in-effect */
+
+    // Follow the link if its "#vote" part changes while the page is open.
+    const onHashChange = () => {
+      const target = window.location.hash.slice(1);
+      if (VIEWS.includes(target)) setView(target);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [tripId]);
+
+  function chooseName(name) {
+    localStorage.setItem(`plan-it:${tripId}:me`, name);
+    setMe(name);
+    setAskName(false);
+  }
+
+  function go(nextView) {
+    setView(nextView);
+    window.history.replaceState(null, "", `#${nextView}`);
+  }
+
+  // liked: true = like, false = skip, null = take the vote back.
+  async function vote(card, liked) {
+    if (!me) return setAskName(true);
+    // Show the change at once, then tell the server.
+    setData((current) => ({
+      ...current,
+      cards: current.cards.map((c) =>
+        c.id !== card.id
+          ? c
+          : {
+              ...c,
+              likes: liked === true ? [...c.likes.filter((n) => n !== me), me] : c.likes.filter((n) => n !== me),
+              skips: liked === false ? [...c.skips.filter((n) => n !== me), me] : c.skips.filter((n) => n !== me),
+            }
+      ),
+    }));
+    try {
+      await fetch(`/api/trips/${tripId}/votes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cardId: card.id, member: me, liked }),
+      });
+    } catch {
+      setOffline(true);
+    }
+  }
+
+  function openCard(cardId) {
+    setCategory("all");
+    go("ideas");
+    setNewIds((list) => [...list, cardId]);
+    setTimeout(() => document.getElementById(`card-${cardId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+    setTimeout(() => setNewIds((list) => list.filter((id) => id !== cardId)), 3000);
+  }
+
+  async function copyInvite() {
+    await navigator.clipboard.writeText(`${window.location.origin}/t/${tripId}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  if (missing) {
+    return (
+      <main className="lost">
+        <h1>This trip link does not lead anywhere</h1>
+        <p>Check the link with whoever sent it, or start a trip of your own.</p>
+        <Link className="btn" href="/">Start a trip</Link>
+      </main>
+    );
+  }
+
+  if (!data) {
+    return (
+      <main className="loading" role="status">
+        <span className="dots"><i /><i /><i /></span>
+        Opening the trip
+      </main>
+    );
+  }
+
+  const { trip, cards, messages } = data;
+  const categories = [...new Set(cards.map((card) => card.category))];
+  const visible = cards
+    .filter((card) => category === "all" || card.category === category)
+    .sort((a, b) =>
+      sort === "likes"
+        ? b.likes.length - a.likes.length || a.name.localeCompare(b.name)
+        : new Date(b.created_at) - new Date(a.created_at)
+    );
+  const toVote = me ? cards.filter((card) => !card.likes.includes(me) && !card.skips.includes(me)).length : 0;
+
+  return (
+    <div className={`trip view-${view}`}>
+      <header className="top">
+        <Link href="/" className="wordmark">Plan-It</Link>
+        <div className="top-trip">
+          <strong>{trip.name}</strong>
+          <span>{trip.destination}, {formatDates(trip.start_date, trip.end_date)}</span>
+        </div>
+        <nav className="tabs" aria-label="Trip views">
+          <button className={view === "chat" ? "tab tab-chat on" : "tab tab-chat"} onClick={() => go("chat")}>
+            <ChatIcon size={20} /><span>Chat</span>
+          </button>
+          <button className={view === "ideas" ? "tab on" : "tab"} onClick={() => go("ideas")}>
+            <GridIcon size={20} /><span>Ideas</span>
+          </button>
+          <button className={view === "vote" ? "tab on" : "tab"} onClick={() => go("vote")}>
+            <HeartIcon size={20} /><span>Vote</span>
+            {toVote > 0 && <b className="badge">{toVote}</b>}
+          </button>
+        </nav>
+        <div className="top-people">
+          <button className="btn-quiet" onClick={copyInvite}>
+            {copied ? <CheckIcon size={16} /> : <LinkIcon size={16} />}
+            {copied ? "Link copied" : "Invite friends"}
+          </button>
+          <button className="me" onClick={() => setAskName(true)} aria-label={me ? `You are ${me}. Switch person` : "Pick your name"}>
+            {me ? <Avatar members={trip.members} name={me} size={30} /> : <span className="avatar avatar-none">?</span>}
+            <span>{me || "Who are you?"}</span>
+          </button>
+        </div>
+      </header>
+
+      {offline && <p className="offline" role="status">Reconnecting. Your trip will catch up in a moment.</p>}
+
+      <div className="stage">
+        <main className="bank">
+          <div className="bank-head">
+            <div>
+              <h1>Activity Bank</h1>
+              <p>
+                {cards.length === 0
+                  ? "Every idea the group sends lands here as a card."
+                  : `${cards.length} ${cards.length === 1 ? "idea" : "ideas"} from ${trip.members.length} ${trip.members.length === 1 ? "person" : "people"}`}
+              </p>
+            </div>
+            <div className="bank-people">
+              {trip.members.map((name) => <Avatar key={name} members={trip.members} name={name} size={30} />)}
+            </div>
+          </div>
+
+          {cards.length > 0 && (
+            <div className="filters">
+              <div className="chips" role="group" aria-label="Filter by type">
+                <button className={category === "all" ? "chip on" : "chip"} onClick={() => setCategory("all")}>All</button>
+                {categories.map((key) => (
+                  <button key={key} className={category === key ? "chip on" : "chip"} onClick={() => setCategory(key)}>
+                    {CATEGORY_LABELS[key]}
+                  </button>
+                ))}
+              </div>
+              <label className="sort">
+                Sort by
+                <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                  <option value="likes">Most liked</option>
+                  <option value="new">Newest</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          {cards.length === 0 ? (
+            <div className="bank-empty">
+              <h2>No ideas yet</h2>
+              <p>Type a place in the group chat, or paste a TikTok, Instagram or Google Maps link. The card appears here a few seconds later.</p>
+              <button className="btn show-phone" onClick={() => go("chat")}>Open the chat</button>
+            </div>
+          ) : (
+            <div className="grid">
+              {visible.map((card) => (
+                <ActivityCard key={card.id} card={card} members={trip.members} me={me}
+                  isNew={newIds.includes(card.id)} onToggleLike={(c) => vote(c, c.likes.includes(me) ? null : true)} />
+              ))}
+            </div>
+          )}
+        </main>
+
+        <aside className="side">
+          <Chat trip={trip} cards={cards} messages={messages} me={me} onSent={refresh} onOpenCard={openCard} />
+        </aside>
+
+        <main className="voting">
+          <VoteDeck trip={trip} cards={cards} me={me} onVote={vote} onDone={() => go("ideas")} />
+        </main>
+      </div>
+
+      {toast && <div className="toast" role="status">{toast}</div>}
+
+      {askName && (
+        <div className="sheet-back">
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="who-title">
+            <h2 id="who-title">Who are you?</h2>
+            <p>Pick your name so the group knows whose ideas and votes are whose.</p>
+            <div className="who">
+              {trip.members.map((name) => (
+                <button key={name} className={name === me ? "who-btn on" : "who-btn"} onClick={() => chooseName(name)}>
+                  <Avatar members={trip.members} name={name} size={36} />
+                  {name}
+                </button>
+              ))}
+            </div>
+            {me && <button className="btn-text" onClick={() => setAskName(false)}>Stay as {me}</button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

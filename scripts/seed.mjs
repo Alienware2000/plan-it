@@ -1,0 +1,105 @@
+// Fills the database with the demo trip: Tokyo, 5 days, 4 friends, 15 cards.
+// Run it with:  npm run seed
+// Running it again wipes the demo trip and starts it fresh.
+
+import { createClient } from "@supabase/supabase-js";
+
+const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
+  auth: { persistSession: false },
+});
+
+const TRIP_ID = "tokyo";
+const MEMBERS = ["Alex", "Maya", "Jordan", "Sarah"];
+
+// Opening hours helpers. Times are minutes after midnight; Sunday is day 0.
+const t = (hour, minute = 0) => hour * 60 + minute;
+const everyDay = (open, close) => Array(7).fill([open, close]);
+const closedOn = (weekday, open, close) => everyDay(open, close).map((day, i) => (i === weekday ? null : day));
+
+// name, note, area, address, lat, lng, category, budget, minutes, hours, suggested by, link, likes
+const CARDS = [
+  ["Senso-ji", "Tokyo's oldest temple, with the Nakamise snack street", "Asakusa", "2 Chome-3-1 Asakusa, Taito City, Tokyo", 35.7148, 139.7967, "sight", "free", 75, everyDay(t(6), t(17)), "Sarah", null, ["Alex", "Maya", "Jordan", "Sarah"]],
+  ["teamLab Planets", "Walk barefoot through rooms of light and water", "Toyosu", "6 Chome-1-16 Toyosu, Koto City, Tokyo", 35.6491, 139.7898, "activity", "$$", 120, everyDay(t(9), t(22)), "Jordan", "https://www.instagram.com/reel/C8teamlabplanets/", ["Alex", "Maya", "Jordan", "Sarah"]],
+  ["Tsukiji Outer Market", "Morning stalls for tamago, tuna and fresh uni", "Tsukiji", "4 Chome-16-2 Tsukiji, Chuo City, Tokyo", 35.6654, 139.7707, "food", "$", 90, closedOn(0, t(8), t(14)), "Maya", "https://www.tiktok.com/@tokyoeats/video/7301122334455667788", ["Alex", "Maya", "Sarah"]],
+  ["Meiji Shrine", "A quiet forest shrine next to Harajuku", "Harajuku", "1-1 Yoyogikamizonocho, Shibuya City, Tokyo", 35.6764, 139.6993, "sight", "free", 60, everyDay(t(6), t(17)), "Sarah", null, ["Alex", "Sarah", "Jordan"]],
+  ["Omoide Yokocho", "Tiny yakitori alley by Shinjuku Station", "Shinjuku", "1 Chome-2 Nishishinjuku, Shinjuku City, Tokyo", 35.6929, 139.6996, "food", "$", 90, everyDay(t(17), t(24)), "Jordan", "https://www.instagram.com/reel/C7yakitorialley/", ["Jordan", "Maya", "Alex"]],
+  ["Golden Gai", "Six alleys of bars that seat about eight people each", "Shinjuku", "1 Chome-1-6 Kabukicho, Shinjuku City, Tokyo", 35.694, 139.7047, "nightlife", "$$", 90, everyDay(t(19), t(26)), "Jordan", null, ["Jordan", "Maya"]],
+  ["Ghibli Museum", "Miyazaki's museum; tickets sell out a month ahead", "Mitaka", "1 Chome-1-83 Shimorenjaku, Mitaka, Tokyo", 35.6962, 139.5704, "activity", "$", 120, closedOn(2, t(10), t(17)), "Maya", null, ["Maya", "Sarah"]],
+  ["Shimokitazawa thrifting", "Vintage shops packed into a few walkable blocks", "Shimokitazawa", "2 Chome Kitazawa, Setagaya City, Tokyo", 35.6617, 139.668, "shopping", "$$", 120, everyDay(t(12), t(20)), "Maya", "https://www.tiktok.com/@thriftjapan/video/7299887766554433221", ["Maya", "Sarah", "Jordan"]],
+  ["Ichiran Shibuya", "Solo-booth tonkotsu ramen, open all night", "Shibuya", "1 Chome-22-7 Jinnan, Shibuya City, Tokyo", 35.661, 139.701, "food", "$", 45, everyDay(0, 1440), "Alex", null, ["Alex", "Jordan"]],
+  ["Tokyo Skytree", "The city from 450 metres up", "Sumida", "1 Chome-1-2 Oshiage, Sumida City, Tokyo", 35.7101, 139.8107, "sight", "$$", 90, everyDay(t(10), t(21)), "Alex", null, ["Alex"]],
+  ["Akihabara Electric Town", "Arcades, retro games and anime shops", "Akihabara", "1 Chome Sotokanda, Chiyoda City, Tokyo", 35.7023, 139.7745, "shopping", "$$", 120, everyDay(t(10), t(20)), "Jordan", null, ["Jordan", "Alex"]],
+  ["Shinjuku Gyoen", "Big calm garden, good for a slow morning", "Shinjuku", "11 Naitomachi, Shinjuku City, Tokyo", 35.6852, 139.7101, "nature", "$", 90, closedOn(1, t(9), t(16, 30)), "Sarah", null, ["Sarah", "Maya", "Alex"]],
+  ["Nakameguro canal walk", "Cafes and small shops along the Meguro River", "Nakameguro", "1 Chome Kamimeguro, Meguro City, Tokyo", 35.6443, 139.699, "nature", "free", 60, null, "Sarah", "https://www.instagram.com/p/C6nakameguro/", ["Sarah"]],
+  ["Uobei Shibuya", "Conveyor-belt sushi delivered by a tiny bullet train", "Shibuya", "2 Chome-29-11 Dogenzaka, Shibuya City, Tokyo", 35.6592, 139.6986, "food", "$", 60, everyDay(t(11), t(23)), "Alex", "https://www.tiktok.com/@sushitrain/video/7288112233445566778", ["Alex", "Maya", "Jordan", "Sarah"]],
+  ["Yanaka Ginza", "Old-Tokyo shopping street with croquettes and cats", "Yanaka", "3 Chome-13-1 Yanaka, Taito City, Tokyo", 35.7276, 139.765, "shopping", "$", 75, everyDay(t(10), t(18)), "Sarah", null, []],
+];
+
+// Chat lines, each tied to the card it produced.
+const CHAT = [
+  ["Jordan", "ok this place is unreal https://www.instagram.com/reel/C8teamlabplanets/", "teamLab Planets"],
+  ["Maya", "tsukiji for breakfast one morning?? https://www.tiktok.com/@tokyoeats/video/7301122334455667788", "Tsukiji Outer Market"],
+  ["Sarah", "can we do senso-ji early before it gets packed", "Senso-ji"],
+  ["Alex", "conveyor belt sushi with the little train, non negotiable https://www.tiktok.com/@sushitrain/video/7288112233445566778", "Uobei Shibuya"],
+  ["Jordan", "golden gai one night, then yakitori alley", "Golden Gai"],
+];
+
+function check({ data, error }) {
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+async function seed() {
+  check(await db.from("trips").delete().eq("id", TRIP_ID));
+  check(
+    await db.from("trips").insert({
+      id: TRIP_ID,
+      name: "Tokyo with the group",
+      destination: "Tokyo, Japan",
+      start_date: "2027-05-14",
+      end_date: "2027-05-18",
+      members: MEMBERS,
+      share_id: "tokyo-plan",
+    })
+  );
+
+  const now = Date.now();
+  const cards = check(
+    await db
+      .from("cards")
+      .insert(
+        CARDS.map(([name, note, area, address, lat, lng, category, budget, duration_min, hours, suggested_by, source_link], i) => ({
+          trip_id: TRIP_ID,
+          name, note, area, address, lat, lng, category, budget, duration_min, hours, suggested_by, source_link,
+          source_kind: "seed",
+          verified: true,
+          created_at: new Date(now - (CARDS.length - i) * 3600_000).toISOString(),
+        }))
+      )
+      .select()
+  );
+  const idOf = Object.fromEntries(cards.map((card) => [card.name, card.id]));
+
+  const votes = CARDS.flatMap((row) => row[12].map((member) => ({ card_id: idOf[row[0]], member, liked: true })));
+  check(await db.from("votes").insert(votes));
+
+  check(
+    await db.from("messages").insert(
+      CHAT.map(([sender, text, cardName], i) => ({
+        trip_id: TRIP_ID,
+        sender,
+        text,
+        status: "done",
+        card_ids: [idOf[cardName]],
+        created_at: new Date(now - (CHAT.length - i) * 1800_000).toISOString(),
+      }))
+    )
+  );
+
+  console.log(`Seeded "${TRIP_ID}": ${cards.length} cards, ${votes.length} votes, ${CHAT.length} chat messages.`);
+}
+
+seed().catch((error) => {
+  console.error("Seeding failed:", error.message);
+  process.exit(1);
+});
