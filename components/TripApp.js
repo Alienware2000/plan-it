@@ -219,6 +219,9 @@ export default function TripApp({ tripId, checkoutUrl }) {
   let next = null;
   if (me && cards.length === 0) {
     next = { text: isOrganizer ? "Start by adding ideas, or import your group chat." : "No ideas yet. Add the first one.", label: "Add an idea", view: "chat" };
+  } else if (me && isOrganizer && (trip.suggestions || []).length > 0) {
+    const count = trip.suggestions.length;
+    next = { text: `${count} suggested ${count === 1 ? "change" : "changes"} from the group to look at.`, label: "Open the plan", view: "plan" };
   } else if (me && toVote > 0) {
     next = { text: `You have ${toVote} ${toVote === 1 ? "idea" : "ideas"} left to vote on.`, label: "Vote", view: "vote" };
   } else if (me && !trip.planned_at) {

@@ -12,7 +12,7 @@ import { formatSpan } from "@/lib/cards";
 import { HeartIcon } from "./Icons";
 import { MoveMenu } from "./PlanDays";
 
-export default function PlanIdeas({ bank, days, onMove }) {
+export default function PlanIdeas({ bank, days, onMove, suggesting }) {
   const list = useRef(null);
   const ideas = [...bank].sort((a, b) => b.likes.length - a.likes.length);
 
@@ -46,7 +46,7 @@ export default function PlanIdeas({ bank, days, onMove }) {
               <span>{[card.area, formatSpan(card.duration_min)].filter(Boolean).join(", ")}</span>
             </div>
             <span className="stop-likes"><HeartIcon size={14} />{card.likes.length}</span>
-            {onMove && <MoveMenu card={card} days={days} onMove={onMove} />}
+            {onMove && <MoveMenu card={card} days={days} onMove={onMove} suggesting={suggesting} />}
           </li>
         ))}
       </ul>

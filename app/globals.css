@@ -1051,3 +1051,10 @@ button:disabled { cursor: default; }
 .welcome-steps b { color: var(--ink); font-weight: 600; }
 .who-btn small { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .plan-waiting { color: var(--ink-2); max-width: 40ch; }
+
+/* ---------- suggested changes ---------- */
+.suggestions { display: grid; gap: 8px; margin: 0 0 16px; }
+.suggestions li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px 10px 16px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-1, 0 1px 3px rgba(28, 25, 23, 0.08)); font-size: 15px; line-height: 20px; }
+.suggestions span { flex: 1 1 220px; min-width: 0; }
+.suggestions b { font-weight: 600; }
+.suggestions .btn, .suggestions .btn-quiet { min-height: 44px; height: 44px; padding: 0 16px; font-size: 14px; }

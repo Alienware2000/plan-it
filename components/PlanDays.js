@@ -31,25 +31,26 @@ export function hopText(previous, card) {
 
 // The "Move" menu on a stop or bank idea. A plain <select>, so phones show
 // their own picker.
-export function MoveMenu({ card, days, onMove }) {
+// With `suggesting`, the same menu sends a suggestion to the organizer instead.
+export function MoveMenu({ card, days, onMove, suggesting }) {
   return (
     <select
       className="move"
-      aria-label={`Move ${card.name}`}
+      aria-label={`${suggesting ? "Suggest a change to" : "Move"} ${card.name}`}
       value=""
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => onMove(card.id, event.target.value === "bank" ? null : Number(event.target.value))}
     >
-      <option value="" disabled>Move</option>
+      <option value="" disabled>{suggesting ? "Suggest" : "Move"}</option>
       {days
         .filter((day) => !(card.status === "scheduled" && card.day_index === day.index))
         .map((day) => <option key={day.index} value={day.index}>To {weekdayName(day.date)}</option>)}
-      {card.status === "scheduled" && <option value="bank">Back to the bank</option>}
+      {card.status === "scheduled" && <option value="bank">{suggesting ? "Take out of the plan" : "Back to the bank"}</option>}
     </select>
   );
 }
 
-function Day({ day, days, onMove, drag, board }) {
+function Day({ day, days, onMove, suggesting, drag, board }) {
   const monthDay = day.date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const isTarget = drag && drag.over === day.index && drag.card.day_index !== day.index;
   const canPlay = day.stops.filter(located).length > 1;
@@ -118,7 +119,7 @@ function Day({ day, days, onMove, drag, board }) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {card.image_url ? <img className="stop-photo" src={card.image_url} alt="" loading="lazy" draggable={false} /> : <span className="stop-photo" />}
                   {onMove
-                    ? <MoveMenu card={card} days={days} onMove={onMove} />
+                    ? <MoveMenu card={card} days={days} onMove={onMove} suggesting={suggesting} />
                     : <span className="stop-likes" title={`${card.likes.length} likes`}><HeartIcon size={16} filled /> {card.likes.length}</span>}
                 </div>
               </li>
@@ -130,7 +131,7 @@ function Day({ day, days, onMove, drag, board }) {
   );
 }
 
-export default function PlanDays({ days, bank = [], onMove, board }) {
+export default function PlanDays({ days, bank = [], onMove, suggesting, board }) {
   const [dragCard, setDragCard] = useState(null); // the card being dragged
   const [over, setOver] = useState(undefined);    // the day index under the pointer, or "bank"
 
@@ -150,7 +151,7 @@ export default function PlanDays({ days, bank = [], onMove, board }) {
   return (
     <>
       <div className="days">
-        {days.map((day) => <Day key={day.index} day={day} days={days} onMove={onMove} drag={drag} board={board} />)}
+        {days.map((day) => <Day key={day.index} day={day} days={days} onMove={onMove} suggesting={suggesting} drag={drag} board={board} />)}
       </div>
 
       {onMove && (bank.length > 0 || dragCard) && (
@@ -174,7 +175,7 @@ export default function PlanDays({ days, bank = [], onMove, board }) {
                   <strong>{card.name}</strong>
                   <span>{card.plan_note || "Added after the plan was built"}</span>
                 </div>
-                <MoveMenu card={card} days={days} onMove={onMove} />
+                <MoveMenu card={card} days={days} onMove={onMove} suggesting={suggesting} />
               </li>
             ))}
           </ul>

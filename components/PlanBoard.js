@@ -27,7 +27,8 @@ const PANES = [["ideas", "Ideas"], ["calendar", "Calendar"]];
 // Below this width there is room for the map and one other view.
 const ROOM_FOR_THREE = 1360;
 
-export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, head, fresh, children }) {
+// `suggesting` is on for members: their moves are sent to the organizer as suggestions.
+export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, suggesting, head, fresh, children }) {
   const boardRef = useRef(null);
   const quietUntil = useRef(0);   // while we scroll the page ourselves, scrolling does not change the day
   const timer = useRef(null);     // the "play the day" timer
@@ -180,8 +181,8 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, head
       <div className="board-days">
         {/* Beside the calendar, the organizer's list shows the ideas still waiting; otherwise, the timed days. */}
         {show.calendar && onMove
-          ? <PlanIdeas bank={bank} days={days} onMove={onMove} />
-          : <PlanDays days={days} bank={bank} onMove={onMove} board={board} />}
+          ? <PlanIdeas bank={bank} days={days} onMove={onMove} suggesting={suggesting} />
+          : <PlanDays days={days} bank={bank} onMove={onMove} suggesting={suggesting} board={board} />}
         {children}
       </div>
     </div>

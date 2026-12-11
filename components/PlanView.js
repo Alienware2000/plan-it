@@ -102,6 +102,43 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
   }
 
   // Moves a card to another day (dayIndex) or back to the bank (null).
+  // ---------- suggestions: members suggest, the organizer decides ----------
+  const suggestions = trip.suggestions || [];
+
+  async function postSuggest(body) {
+    const response = await fetch(`/api/trips/${trip.id}/suggest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, member: me }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "");
+    await onChanged();
+    return result;
+  }
+
+  // A member picked a day in the Suggest menu, or dragged a stop to a day.
+  async function suggest(cardId, dayIndex) {
+    const card = cards.find((c) => c.id === cardId);
+    if (!card || (card.status === "scheduled" ? card.day_index : null) === dayIndex) return;
+    try {
+      await postSuggest({ cardId, dayIndex });
+      say(`Suggestion sent to ${organizer}.`);
+    } catch (problem) {
+      say(problem.message || "That suggestion did not send. Try again.");
+    }
+  }
+
+  // The organizer accepts: the change is made, then the suggestion is cleared.
+  async function accept(suggestion) {
+    await move(suggestion.cardId, suggestion.dayIndex);
+    await postSuggest({ dismiss: suggestion.id }).catch(() => {});
+  }
+
+  async function dismiss(suggestion) {
+    await postSuggest({ dismiss: suggestion.id }).catch(() => say("That did not work. Try again."));
+  }
+
   async function move(cardId, dayIndex) {
     const card = cards.find((c) => c.id === cardId);
     if (!card || (card.status === "scheduled" ? card.day_index : null) === dayIndex) return;
@@ -218,7 +255,7 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
           <h1>The plan</h1>
           <p>
             {stopCount} stops over {days.length} days. Tap a stop to see it on the map.{" "}
-            {canEdit ? "Drag it to another day, or use Move, to change the plan." : `${organizer} is the organizer and makes the changes.`}
+            {canEdit ? "Drag it to another day, or use Move, to change the plan." : `${organizer} is the organizer and makes the changes. Use Suggest on a stop to propose one.`}
           </p>
           <p className="plan-voted">{whoVoted}{canEdit && waitingOn.length > 0 ? " Rebuild when more votes come in." : ""}</p>
           {change && <p className="plan-last">Last change: {change.member === me ? "you" : change.member} {change.text}.</p>}
@@ -236,6 +273,22 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
 
+      {/* Suggested changes. The organizer accepts or dismisses; a member sees their own. */}
+      {(canEdit ? suggestions : suggestions.filter((s) => s.member === me)).length > 0 && (
+        <ul className="suggestions" aria-label="Suggested changes">
+          {(canEdit ? suggestions : suggestions.filter((s) => s.member === me)).map((s) => (
+            <li key={s.id}>
+              <span>
+                <b>{canEdit ? `${s.member} suggests:` : "You suggested:"}</b> {s.text}.
+                {!canEdit && ` Waiting for ${organizer}.`}
+              </span>
+              {canEdit && <button className="btn" onClick={() => accept(s)}>Accept</button>}
+              <button className="btn-quiet" onClick={() => dismiss(s)}>{canEdit ? "Dismiss" : "Take back"}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {/* Checkout: just a link to Stripe's own payment page. No payment code lives in this app. */}
       {checkoutUrl && canEdit && (
         <div className="unlock">
@@ -250,7 +303,7 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
 
   return (
     <>
-      <PlanBoard days={days} bank={bank} onMove={canEdit ? move : undefined} onMoveTo={canEdit ? moveTo : undefined} onResize={canEdit ? resize : undefined} head={head} fresh={fresh}>
+      <PlanBoard days={days} bank={bank} onMove={canEdit ? move : me ? suggest : undefined} suggesting={!canEdit} onMoveTo={canEdit ? moveTo : undefined} onResize={canEdit ? resize : undefined} head={head} fresh={fresh}>
         <details className="rules">
           <summary>How this plan was made</summary>
           <ol>
