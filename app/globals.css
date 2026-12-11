@@ -1208,3 +1208,9 @@ button:disabled { cursor: default; }
   .has-next .stage { --top-height: calc(68px + 48px); }
 }
 .move-suggest { width: 80px; }
+
+/* The calendar never traps the scroll wheel: when it reaches its end the page
+   carries on, and in the stacked (narrow) layout it is tall enough to show the
+   whole day, so it has no scrolling of its own. */
+.board-cal .fc-scroller { overscroll-behavior: auto; }
+@media (max-width: 999px) { .board-cal .fc-scroller { overflow: hidden !important; } }
