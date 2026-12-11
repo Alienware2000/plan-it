@@ -1,7 +1,9 @@
 "use client";
 
-// The plan as a calendar, like Google Calendar: one column per trip day,
-// hours down the side, each stop a block as tall as its visit is long.
+// The plan as a calendar, like Google Calendar: a column per day, hours
+// down the side, each stop a block as tall as its visit is long.
+// The switch at the top chooses one day or three days at a time, and the
+// arrows step through the trip. Clicking a day's heading opens that day.
 // The gap between two blocks is the travel and the spare time between them.
 // The whole day fits the height of the screen, so the calendar never scrolls.
 //
@@ -12,7 +14,7 @@
 import FullCalendar from "@fullcalendar/react";
 import interactionPlugin from "@fullcalendar/interaction";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatTime } from "@/lib/cards";
 import { dayColor, dayTint } from "@/lib/itinerary";
 
@@ -24,9 +26,56 @@ function at(date, minutes) {
   return `${day.toISOString().slice(0, 10)}T${two(Math.floor(rest / 60))}:${two(rest % 60)}:00`;
 }
 
-export default function PlanCalendar({ days, activeId, onPickStop, onHover, onMoveTo, onMove }) {
+const monthDay = (date) => date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const weekdayName = (date) => date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+const shortDay = (date) => date.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+
+const Arrow = ({ back }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={back ? "M14.5 6l-6 6 6 6" : "M9.5 6l6 6-6 6"} />
+  </svg>
+);
+
+export default function PlanCalendar({ days, activeId, focusDay, onShowDay, onPickStop, onHover, onMoveTo, onMove }) {
   const cards = days.flatMap((day) => day.stops);
   const first = days[0].date;
+  const calendar = useRef(null);
+
+  // What is showing: `span` days (1 or 3) starting at trip day `from`.
+  const most = Math.min(3, days.length);
+  const [span, setSpan] = useState(most);
+  const [from, setFrom] = useState(0);
+  const last = days.length - span; // the latest day the range can start on
+  const start = Math.min(Math.max(from, 0), last);
+
+  function show(nextSpan, nextFrom) {
+    const clamped = Math.min(Math.max(nextFrom, 0), days.length - nextSpan);
+    setSpan(nextSpan);
+    setFrom(clamped);
+    // In day view the map shows that day too.
+    if (onShowDay && nextSpan === 1) onShowDay(clamped);
+  }
+
+  // Keep the grid on the chosen range.
+  useEffect(() => {
+    const date = days[start].date.toISOString().slice(0, 10);
+    queueMicrotask(() => calendar.current?.getApi().changeView(span === 1 ? "oneDay" : "someDays", date));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [span, start]);
+
+  // When a day or a stop is picked in the list or on the map, bring it into view.
+  const wanted = activeId ? cards.find((card) => card.id === activeId)?.day_index : focusDay;
+  const [seen, setSeen] = useState(wanted);
+  if (wanted !== seen) {
+    setSeen(wanted);
+    if (wanted != null && (wanted < start || wanted >= start + span)) setFrom(Math.min(wanted, days.length - span));
+  }
+
+  const firstDay = days[start];
+  const lastDay = days[start + span - 1];
+  const stopCount = days.slice(start, start + span).reduce((sum, day) => sum + day.stops.length, 0);
+  const title = span === 1 ? weekdayName(firstDay.date) : `${shortDay(firstDay.date)} to ${shortDay(lastDay.date)}`;
+  const dates = span === 1 ? monthDay(firstDay.date) : `${monthDay(firstDay.date)} to ${monthDay(lastDay.date)}`;
 
   // The blocks. They are rebuilt only when the plan itself changes, so the
   // page's regular refresh does not interrupt a drag.
@@ -41,7 +90,12 @@ export default function PlanCalendar({ days, activeId, onPickStop, onHover, onMo
           start: at(day.date, card.start_min),
           end: at(day.date, card.start_min + card.duration_min),
           backgroundColor: dayTint(day.index),
-          extendedProps: { dot: dayColor(day.index), span: `${formatTime(card.start_min)} to ${formatTime(card.start_min + card.duration_min)}` },
+          extendedProps: {
+            dot: dayColor(day.index),
+            span: `${formatTime(card.start_min)} to ${formatTime(card.start_min + card.duration_min)}`,
+            area: card.area,
+            photo: card.image_url,
+          },
           // A visit under an hour only has room for its name; under an hour and a half, one line of it.
           classNames: ["cal-stop", card.duration_min < 60 && "cal-short", card.duration_min < 90 && "cal-mid", card.id === activeId && "on"].filter(Boolean),
         });
@@ -80,11 +134,33 @@ export default function PlanCalendar({ days, activeId, onPickStop, onHover, onMo
   const find = (info) => cards.find((card) => card.id === info.event.id);
 
   return (
+    <div className={span === 1 ? "cal cal-one" : "cal"}>
+      <header className="cal-head">
+        <div className="cal-title">
+          <h2>{title}</h2>
+          <p>{dates}, {stopCount} {stopCount === 1 ? "stop" : "stops"}</p>
+        </div>
+        {days.length > 1 && (
+          <div className="cal-switch" role="group" aria-label="How many days to show">
+            <button type="button" className={span === 1 ? "on" : ""} aria-pressed={span === 1} onClick={() => show(1, wanted ?? start)}>Day</button>
+            <button type="button" className={span > 1 ? "on" : ""} aria-pressed={span > 1} onClick={() => show(most, start)}>{most} days</button>
+          </div>
+        )}
+        <div className="cal-step">
+          <button type="button" aria-label="Earlier" disabled={start === 0} onClick={() => show(span, start - span)}><Arrow back /></button>
+          <button type="button" aria-label="Later" disabled={start >= last} onClick={() => show(span, start + span)}><Arrow /></button>
+        </div>
+      </header>
+      <div className="cal-grid">
     <FullCalendar
+      ref={calendar}
       plugins={[timeGridPlugin, interactionPlugin]}
       timeZone="UTC"
-      initialView="trip"
-      views={{ trip: { type: "timeGrid", duration: { days: days.length } } }}
+      initialView="someDays"
+      views={{
+        oneDay: { type: "timeGrid", duration: { days: 1 } },
+        someDays: { type: "timeGrid", duration: { days: most } },
+      }}
       initialDate={first.toISOString().slice(0, 10)}
       headerToolbar={false}
       allDaySlot={false}
@@ -99,19 +175,25 @@ export default function PlanCalendar({ days, activeId, onPickStop, onHover, onMo
       slotLabelFormat={{ hour: "numeric", meridiem: "short" }}
       dayHeaderContent={(info) => {
         const index = Math.round((info.date.getTime() - first.getTime()) / 86400000);
+        // The heading of a day. Clicking it opens that day on its own.
         return (
-          <span className="cal-day">
-            <i style={{ background: dayColor(index) }} />
-            {info.date.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })}
-            <small>{info.date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</small>
-          </span>
+          <button type="button" className="cal-day" onClick={() => show(1, index)} aria-label={`Show only ${weekdayName(info.date)}`}>
+            <span><i style={{ background: dayColor(index) }} />{shortDay(info.date)}</span>
+            <b>{info.date.getUTCDate()}</b>
+          </button>
         );
       }}
       eventContent={(info) => (
         <span className="cal-block">
           <i style={{ background: info.event.extendedProps.dot }} />
-          <b>{info.event.title}</b>
-          <time>{info.event.extendedProps.span}</time>
+          <span className="cal-words">
+            <b>{info.event.title}</b>
+            <time>{info.event.extendedProps.span}</time>
+            {info.event.extendedProps.area && <small>{info.event.extendedProps.area}</small>}
+          </span>
+          {info.event.extendedProps.photo
+            // eslint-disable-next-line @next/next/no-img-element
+            && <img src={info.event.extendedProps.photo} alt="" draggable={false} />}
         </span>
       )}
       slotEventOverlap={false}
@@ -127,5 +209,7 @@ export default function PlanCalendar({ days, activeId, onPickStop, onHover, onMo
       eventMouseEnter={(info) => onHover(info.event.id)}
       eventMouseLeave={() => onHover(null)}
     />
+      </div>
+    </div>
   );
 }

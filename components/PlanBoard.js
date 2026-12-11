@@ -154,7 +154,7 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, head, fresh, c
       </div>
       {show.calendar && (
         <div className="board-cal">
-          <PlanCalendar days={days} activeId={activeId} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} />
+          <PlanCalendar days={days} activeId={activeId} focusDay={focusDay} onShowDay={setFocusDay} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} />
         </div>
       )}
       <div className="board-days">
