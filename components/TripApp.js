@@ -1,20 +1,21 @@
 "use client";
 
-// The trip page. It loads the trip, keeps it fresh, and shows one of three
+// The trip page. It loads the trip, keeps it fresh, and shows one of four
 // views: the Activity Bank (with the group chat), the chat alone on a phone,
-// or swipe-to-vote.
+// swipe-to-vote, or the plan.
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS } from "@/lib/cards";
 import ActivityCard from "./ActivityCard";
 import Chat from "./Chat";
-import { ChatIcon, CheckIcon, GridIcon, HeartIcon, LinkIcon } from "./Icons";
+import { CalendarIcon, ChatIcon, CheckIcon, GridIcon, HeartIcon, LinkIcon } from "./Icons";
 import { Avatar } from "./People";
+import PlanView from "./PlanView";
 import VoteDeck from "./VoteDeck";
 
 const REFRESH_EVERY_MS = 2500;
-const VIEWS = ["ideas", "chat", "vote"];
+const VIEWS = ["ideas", "chat", "vote", "plan"];
 
 // "2027-05-14", "2027-05-18" -> "May 14 to 18, 2027"
 function formatDates(start, end) {
@@ -200,6 +201,9 @@ export default function TripApp({ tripId }) {
             <HeartIcon size={20} /><span>Vote</span>
             {toVote > 0 && <b className="badge">{toVote}</b>}
           </button>
+          <button className={view === "plan" ? "tab on" : "tab"} onClick={() => go("plan")}>
+            <CalendarIcon size={20} /><span>Plan</span>
+          </button>
         </nav>
         <div className="top-people">
           <button className="btn-quiet" onClick={copyInvite}>
@@ -273,6 +277,10 @@ export default function TripApp({ tripId }) {
 
         <main className="voting">
           <VoteDeck trip={trip} cards={cards} me={me} onVote={vote} onDone={() => go("ideas")} />
+        </main>
+
+        <main className="planning">
+          <PlanView trip={trip} cards={cards} onGenerated={refresh} onOpenVote={() => go("vote")} />
         </main>
       </div>
 
