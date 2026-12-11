@@ -5,8 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { findLinks, linkSource } from "@/lib/links";
-import { memberColor } from "@/lib/people";
-import { CheckIcon, CloseIcon, ImageIcon, ListIcon, SendIcon } from "./Icons";
+import { CloseIcon, ImageIcon, ListIcon, SendIcon } from "./Icons";
 import { Avatar } from "./People";
 
 // Shrinks a pasted or picked image so it is quick to send and to read.
@@ -45,7 +44,7 @@ function MessageText({ text }) {
   return parts;
 }
 
-export default function Chat({ trip, cards, messages, me, onSent, onOpenCard }) {
+export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCard }) {
   const [text, setText] = useState("");
   const [image, setImage] = useState(null);
   const [bulk, setBulk] = useState(false);
@@ -60,11 +59,11 @@ export default function Chat({ trip, cards, messages, me, onSent, onOpenCard }) 
   const saved = messages.filter((m) => !(sending.length > 0 && m.sender === me && m.status === "reading"));
   const shown = [...saved, ...sending];
 
-  // Keep the newest message in view.
+  // Keep the newest message in view, also when the chat tab is opened on a phone.
   const lastKey = shown.length ? `${shown.length}:${shown[shown.length - 1].status}` : "";
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [lastKey]);
+  }, [lastKey, open]);
 
   async function attach(file) {
     if (!file || !file.type.startsWith("image/")) return;
@@ -133,7 +132,7 @@ export default function Chat({ trip, cards, messages, me, onSent, onOpenCard }) 
       <div className="chat-scroll" ref={scroller}>
         {shown.length === 0 && (
           <p className="chat-empty">
-            Nothing here yet. Try “we have to do Shibuya Sky at sunset”, or paste a TikTok link.
+            Nothing here yet. Forward a TikTok to start the pile.
           </p>
         )}
         {shown.map((message, i) => {
@@ -143,10 +142,10 @@ export default function Chat({ trip, cards, messages, me, onSent, onOpenCard }) 
           const imageSrc = message.localImage || (message.has_image ? `/api/messages/${message.id}/image` : null);
           return (
             <div key={message.id} className={`msg${mine ? " msg-mine" : ""}${firstOfRun ? " msg-first" : ""}`}>
-              {!mine && (firstOfRun ? <Avatar members={trip.members} name={message.sender} size={28} /> : <span className="msg-indent" />)}
+              {!mine && (firstOfRun ? <Avatar name={message.sender} size={28} /> : <span className="msg-indent" />)}
               <div className="msg-body">
                 {!mine && firstOfRun && (
-                  <span className="msg-name" style={{ color: memberColor(trip.members, message.sender) }}>{message.sender}</span>
+                  <span className="msg-name">{message.sender}</span>
                 )}
                 <div className="bubble">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -154,20 +153,22 @@ export default function Chat({ trip, cards, messages, me, onSent, onOpenCard }) 
                   {message.text && <span className="bubble-text"><MessageText text={message.text} /></span>}
                 </div>
                 {message.status === "reading" && (
-                  <span className="msg-result msg-reading" role="status">
+                  <span className="msg-reading" role="status">
+                    {findLinks(message.text || "").length > 0 ? "Reading the link…" : imageSrc ? "Reading the screenshot…" : "Making a card…"}
                     <span className="dots"><i /><i /><i /></span>
-                    Making a card
                   </span>
                 )}
-                {message.status !== "reading" && made.length > 0 && (
-                  <span className="msg-result">
-                    <CheckIcon size={14} />
-                    Added
-                    {made.map((card) => (
-                      <button key={card.id} className="chip-card" onClick={() => onOpenCard(card.id)}>{card.name}</button>
-                    ))}
-                  </span>
-                )}
+                {/* The card this message became: a small photo and the name. */}
+                {message.status !== "reading" && made.map((card) => (
+                  <button key={card.id} className="mini" onClick={() => onOpenCard(card.id)} aria-label={`Show ${card.name} in the Activity Bank`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {card.image_url ? <img src={card.image_url} alt="" /> : <i>{card.name.slice(0, 1).toUpperCase()}</i>}
+                    <span>
+                      <small>Added to the bank</small>
+                      <strong>{card.name}</strong>
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           );

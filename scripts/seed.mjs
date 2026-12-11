@@ -1,4 +1,4 @@
-// Fills the database with the demo trip: Tokyo, 5 days, 4 friends, 15 cards.
+// Fills the database with the demo trip: Tokyo, 5 days, 4 friends, 25 cards.
 // Run it with:  npm run seed
 // Running it again wipes the demo trip and starts it fresh.
 
@@ -34,6 +34,16 @@ const CARDS = [
   ["Shinjuku Gyoen", "Big calm garden, good for a slow morning", "Shinjuku", "11 Naitomachi, Shinjuku City, Tokyo", 35.6852, 139.7101, "nature", "$", 90, closedOn(1, t(9), t(16, 30)), "Sarah", null, ["Sarah", "Maya", "Alex"]],
   ["Nakameguro canal walk", "Cafes and small shops along the Meguro River", "Nakameguro", "1 Chome Kamimeguro, Meguro City, Tokyo", 35.6443, 139.699, "nature", "free", 60, null, "Sarah", "https://www.instagram.com/p/C6nakameguro/", ["Sarah"]],
   ["Uobei Shibuya", "Conveyor-belt sushi delivered by a tiny bullet train", "Shibuya", "2 Chome-29-11 Dogenzaka, Shibuya City, Tokyo", 35.6592, 139.6986, "food", "$", 60, everyDay(t(11), t(23)), "Alex", "https://www.tiktok.com/@sushitrain/video/7288112233445566778", ["Alex", "Maya", "Jordan", "Sarah"]],
+  ["Shibuya Sky", "Open-air rooftop over the Shibuya crossing, best at sunset", "Shibuya", "2 Chome-24-12 Shibuya, Shibuya City, Tokyo", 35.6585, 139.7021, "sight", "$$", 75, everyDay(t(10), t(22, 30)), "Maya", "https://www.tiktok.com/@tokyoviews/video/7311223344556677889", ["Maya", "Alex", "Sarah"]],
+  ["Afuri Harajuku", "Light yuzu ramen, a short walk from Takeshita Street", "Harajuku", "3 Chome-63-1 Sendagaya, Shibuya City, Tokyo", 35.6723, 139.7046, "food", "$", 45, everyDay(t(10), t(23)), "Alex", null, ["Alex", "Jordan", "Maya"]],
+  ["Takeshita Street", "Crepes, sticker booths and loud Harajuku fashion", "Harajuku", "1 Chome Jingumae, Shibuya City, Tokyo", 35.6716, 139.7031, "shopping", "$", 60, everyDay(t(10), t(20)), "Maya", "https://www.instagram.com/reel/C9takeshita/", ["Maya", "Jordan", "Sarah"]],
+  ["Tokyo National Museum", "Samurai armour, kimono and woodblock prints", "Ueno", "13-9 Uenokoen, Taito City, Tokyo", 35.7188, 139.7765, "sight", "$", 120, closedOn(1, t(9, 30), t(17)), "Sarah", null, ["Sarah", "Alex"]],
+  ["Ueno Park", "Ponds, street performers and a walk between museums", "Ueno", "Uenokoen, Taito City, Tokyo", 35.7148, 139.7741, "nature", "free", 60, null, "Sarah", null, ["Sarah", "Maya"]],
+  ["Imperial Palace East Gardens", "Moats, old castle walls and clipped pines", "Marunouchi", "1-1 Chiyoda, Chiyoda City, Tokyo", 35.6852, 139.7528, "nature", "free", 75, closedOn(1, t(9), t(16)), "Sarah", null, ["Sarah", "Alex"]],
+  ["Gonpachi Nishi-Azabu", "The big wooden izakaya with skewers and soba", "Roppongi", "1 Chome-13-11 Nishiazabu, Minato City, Tokyo", 35.6598, 139.7227, "food", "$$$", 90, everyDay(t(11, 30), t(27)), "Jordan", "https://www.instagram.com/reel/C9gonpachi/", ["Jordan", "Alex", "Maya"]],
+  ["Karaoke Kan Shibuya", "Private karaoke rooms, late into the night", "Shibuya", "30-8 Udagawacho, Shibuya City, Tokyo", 35.6605, 139.6985, "nightlife", "$$", 120, everyDay(t(11), t(29)), "Jordan", null, ["Alex", "Maya", "Jordan", "Sarah"]],
+  ["Odaiba waterfront", "Bay views, the Rainbow Bridge and a giant robot statue", "Odaiba", "1 Chome-4 Daiba, Minato City, Tokyo", 35.6298, 139.7753, "nature", "free", 90, null, "Jordan", null, ["Jordan"]],
+  ["Mori Art Museum", "Contemporary art on the 53rd floor in Roppongi", "Roppongi", "6 Chome-10-1 Roppongi, Minato City, Tokyo", 35.6604, 139.7292, "activity", "$$", 90, everyDay(t(10), t(22)), "Sarah", null, []],
   ["Yanaka Ginza", "Old-Tokyo shopping street with croquettes and cats", "Yanaka", "3 Chome-13-1 Yanaka, Taito City, Tokyo", 35.7276, 139.765, "shopping", "$", 75, everyDay(t(10), t(18)), "Sarah", null, []],
 ];
 

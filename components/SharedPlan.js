@@ -4,6 +4,8 @@
 // map as the organizer sees, with no editing.
 
 import { daysFromCards } from "@/lib/itinerary";
+import { listNames } from "@/lib/people";
+import { Avatar } from "./People";
 import PlanBoard from "./PlanBoard";
 
 export default function SharedPlan({ trip, cards }) {
@@ -14,14 +16,18 @@ export default function SharedPlan({ trip, cards }) {
   const head = (
     <header className="shared-head">
       <span className="wordmark">Plan-It</span>
-      <h1>{trip.name}</h1>
-      <p>{trip.destination}, {format(trip.start_date)} to {format(trip.end_date)}. {cards.length} stops, planned by {trip.members.join(", ")}.</p>
+      <h1 className="display-xl">{trip.name}</h1>
+      <p>{trip.destination}, {format(trip.start_date)} to {format(trip.end_date)}. {cards.length} stops the group voted for.</p>
+      <div className="shared-people">
+        <span>{trip.members.map((name) => <Avatar key={name} name={name} size={28} />)}</span>
+        Planned by {listNames(trip.members)}
+      </div>
     </header>
   );
 
   if (cards.length === 0) {
     return (
-      <div className="shared shared-empty">
+      <div className="shared shared-empty grain">
         {head}
         <p className="day-free">This trip does not have a plan yet. Check back once the group has voted.</p>
       </div>
@@ -29,7 +35,7 @@ export default function SharedPlan({ trip, cards }) {
   }
   return (
     <div className="shared">
-      <PlanBoard days={days} members={trip.members} head={head} />
+      <PlanBoard days={days} head={head} />
     </div>
   );
 }

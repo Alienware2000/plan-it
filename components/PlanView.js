@@ -4,14 +4,18 @@
 // result as a timeline beside a live map (see PlanBoard). Stops can be moved
 // between days, and the finished plan shared with a read-only link.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatTime } from "@/lib/cards";
 import { countDays, daysFromCards } from "@/lib/itinerary";
-import { CheckIcon, LinkIcon } from "./Icons";
+import { LinkIcon } from "./Icons";
 import PlanBoard from "./PlanBoard";
+
+const STAGES = ["Grouping by neighborhood…", "Checking opening hours…", "Timing each day…"];
 
 export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVote }) {
   const [building, setBuilding] = useState(false);
+  const [stage, setStage] = useState(0);      // which step of the build to name on the button
+  const [fresh, setFresh] = useState(false);  // true just after a build, so the days animate in
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");   // short message after a move
   const [copied, setCopied] = useState(false);
@@ -24,12 +28,21 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       await onChanged();
+      setFresh(true);
+      setTimeout(() => setFresh(false), 1200);
     } catch (problem) {
       setError(problem.message || "The plan could not be built. Try again.");
     } finally {
       setBuilding(false);
     }
   }
+
+  // While the plan is being built, the button names what the planner is doing.
+  useEffect(() => {
+    if (!building) return;
+    const timer = setInterval(() => setStage((n) => Math.min(n + 1, STAGES.length - 1)), 700);
+    return () => { clearInterval(timer); setStage(0); };
+  }, [building]);
 
   // Moves a card to another day (dayIndex) or back to the bank (null).
   async function move(cardId, dayIndex) {
@@ -57,7 +70,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
   async function copyShareLink() {
     await navigator.clipboard.writeText(`${window.location.origin}/s/${trip.share_id}`);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    setTimeout(() => setCopied(false), 2000);
   }
 
   const liked = cards.filter((card) => card.likes.length > 0).length;
@@ -66,7 +79,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
   if (!trip.planned_at) {
     return (
       <div className="plan-start">
-        <h1>Turn the votes into a plan</h1>
+        <h1>Ready when the votes are in</h1>
         <p>
           Plan-It takes the ideas the group liked most, puts places that are near each other
           on the same day, and times each day around opening hours and travel.
@@ -75,8 +88,8 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
           {liked} of {cards.length} ideas have at least one like, across {countDays(trip)} days.
         </p>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="btn btn-hi" onClick={generate} disabled={building || liked === 0}>
-          {building ? <>Building the plan <span className="dots"><i /><i /><i /></span></> : "Generate itinerary"}
+        <button className="btn" onClick={generate} disabled={building || liked === 0}>
+          {building ? STAGES[stage] : "Make the plan"}
         </button>
         {liked === 0 && <button className="btn-text" onClick={onOpenVote}>Vote on ideas first</button>}
       </div>
@@ -92,14 +105,14 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
       <div className="plan-head">
         <div>
           <h1>The plan</h1>
-          <p>{stopCount} stops over {days.length} days. Select a stop to see it on the map. Drag one to another day, or use Move, to change the plan.</p>
+          <p>{stopCount} stops over {days.length} days. Tap a stop to see it on the map. Drag it to another day, or use Move, to change the plan.</p>
         </div>
         <div className="plan-actions">
           <button className="btn" onClick={copyShareLink}>
-            {copied ? <><CheckIcon size={18} /> Link copied</> : <><LinkIcon size={18} /> Share plan</>}
+            <LinkIcon size={18} /> {copied ? "Copied" : "Copy share link"}
           </button>
           <button className="btn-quiet" onClick={generate} disabled={building}>
-            {building ? <>Rebuilding <span className="dots"><i /><i /><i /></span></> : "Rebuild from votes"}
+            {building ? STAGES[stage] : "Rebuild from votes"}
           </button>
         </div>
       </div>
@@ -112,7 +125,7 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
             <strong>Happy with the plan?</strong>
             <span>Unlock it to keep it for the trip. One payment covers the whole group.</span>
           </div>
-          <a className="btn btn-hi" href={checkoutUrl} target="_blank" rel="noreferrer">Unlock this trip, $12</a>
+          <a className="btn" href={checkoutUrl} target="_blank" rel="noreferrer">Unlock this trip · $12</a>
         </div>
       )}
     </>
@@ -120,15 +133,17 @@ export default function PlanView({ trip, cards, checkoutUrl, onChanged, onOpenVo
 
   return (
     <>
-      <PlanBoard days={days} members={trip.members} bank={bank} onMove={move} head={head}>
+      <PlanBoard days={days} bank={bank} onMove={move} head={head} fresh={fresh}>
         <details className="rules">
           <summary>How this plan was made</summary>
           <ol>
             <li>Ideas are ranked by likes. Ideas nobody liked stay in the bank.</li>
-            <li>Starting from the most liked, each idea joins the day whose other stops are closest to it.</li>
+            <li>Starting from the most liked, each idea joins the day whose other stops are closest to it, leaning towards emptier days so the trip stays even.</li>
+            <li>Meals start at lunch (11:30 to 2) or dinner (6 to 9). Bars and karaoke start at 6 PM or later.</li>
             <li>Within a day, stops are put in the order with the least travel where every place is open when you arrive.</li>
             <li>Travel time is estimated from distance: short hops are walked, longer ones count as a train ride.</li>
             <li>A day runs from {formatTime(trip.day_start)} to {formatTime(trip.day_end)}, holds at most six stops and two meals.</li>
+            <li>Two stops swap days whenever that cuts the travel.</li>
             <li>Each day is scored by how much of it is spoken for: light, balanced or packed.</li>
             <li>When you move a stop, the days it left and joined are re-timed with the same rules.</li>
           </ol>

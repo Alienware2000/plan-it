@@ -5,14 +5,15 @@ import CreateTripForm from "@/components/CreateTripForm";
 
 export default function Home() {
   return (
-    <div className="home">
+    <div className="home grain">
+      <div className="home-in">
       <header className="home-top">
         <span className="wordmark">Plan-It</span>
         <Link href="/t/tokyo" className="btn-quiet">Open the Tokyo demo trip</Link>
       </header>
       <main className="home-main">
         <section className="home-pitch">
-          <h1>Get the trip out of the group chat.</h1>
+          <h1 className="display-xl">Get the trip out of the group chat.</h1>
           <p>
             Friends send places, TikToks and screenshots. Each one becomes a card,
             the group votes, and Plan-It drafts days you can actually pull off.
@@ -28,6 +29,7 @@ export default function Home() {
           <CreateTripForm />
         </section>
       </main>
+      </div>
     </div>
   );
 }

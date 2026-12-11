@@ -17,7 +17,7 @@ import PlanMap from "./PlanMap";
 
 const SECONDS_PER_STOP = 2.8;
 
-export default function PlanBoard({ days, members, bank, onMove, head, children }) {
+export default function PlanBoard({ days, bank, onMove, head, fresh, children }) {
   const boardRef = useRef(null);
   const quietUntil = useRef(0);   // while we scroll the page ourselves, scrolling does not change the day
   const timer = useRef(null);     // the "play the day" timer
@@ -109,13 +109,13 @@ export default function PlanBoard({ days, members, bank, onMove, head, children 
   const board = { focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying };
 
   return (
-    <div className="board" ref={boardRef}>
+    <div className={fresh ? "board board-fresh" : "board"} ref={boardRef}>
       <div className="board-head">{head}</div>
       <div className="board-map">
         <PlanMap days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} onPickDay={pickDay} onPickStop={pickStop} />
       </div>
       <div className="board-days">
-        <PlanDays days={days} members={members} bank={bank} onMove={onMove} board={board} />
+        <PlanDays days={days} bank={bank} onMove={onMove} board={board} />
         {children}
       </div>
     </div>

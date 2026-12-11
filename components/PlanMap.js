@@ -4,7 +4,7 @@
 // PlanBoard tells it which day is in focus and which stop is selected, and
 // the map moves its camera to match.
 //
-//   - Every stop is a numbered pin in its day's colour, joined by a route line.
+//   - Every stop is a round pin showing the place's photo, joined by a route line.
 //   - The day in focus is drawn strong and named; other days fade back.
 //   - A selected stop gets a close, tilted view with 3D buildings.
 //
@@ -61,7 +61,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, onPickDay, 
         map.addLayer({
           id: "routes-line", type: "line", source: "routes",
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": ["get", "color"], "line-width": 4.5, "line-opacity": 0.6 },
+          paint: { "line-color": "#2D3F73", "line-width": 3.5, "line-opacity": 0.6 },
         });
         // The map credit starts opened out, which covers a lot of a phone. Fold it to its "i" button.
         const credit = box.current?.querySelector(".maplibregl-ctrl-attrib");
@@ -93,15 +93,22 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, onPickDay, 
       stops.forEach((card, i) => {
         const pin = document.createElement("button");
         pin.className = "pin";
-        pin.style.setProperty("--pin", dayColor(day.index));
         pin.setAttribute("aria-label", `${card.name}, ${weekday(day)} ${formatTime(card.start_min)}`);
+        // The pin is the place's photo. Without one, it shows the stop's number.
         const number = document.createElement("b");
-        number.textContent = String(i + 1);
+        if (card.image_url) {
+          const photo = document.createElement("img");
+          photo.src = card.image_url;
+          photo.alt = "";
+          number.append(photo);
+        } else {
+          number.textContent = String(i + 1);
+        }
         const name = document.createElement("span");
         name.textContent = card.name;
         pin.append(number, name);
         pin.addEventListener("click", (event) => { event.stopPropagation(); pickStop.current(card, "map"); });
-        const marker = new maplibre.Marker({ element: pin, anchor: "left", offset: [-15, 0] })
+        const marker = new maplibre.Marker({ element: pin, anchor: "left", offset: [-18, 0] })
           .setLngLat([card.lng, card.lat])
           .addTo(map);
         pins.current[card.id] = { marker, day: day.index, card };
@@ -110,7 +117,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, onPickDay, 
       for (let i = 1; i < stops.length; i++) {
         routes.push({
           type: "Feature",
-          properties: { color: dayColor(day.index), day: day.index },
+          properties: { day: day.index },
           geometry: { type: "LineString", coordinates: arc([stops[i - 1].lng, stops[i - 1].lat], [stops[i].lng, stops[i].lat]) },
         });
       }
@@ -164,7 +171,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, onPickDay, 
   }, [ready, signature, focusDay, activeId]);
 
   return (
-    <div className="planmap">
+    <div className={ready ? "planmap planmap-ready" : "planmap"}>
       <div className="planmap-canvas" ref={box} />
       {!ready && <p className="planmap-loading">Loading the map <span className="dots"><i /><i /><i /></span></p>}
 
@@ -172,7 +179,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, onPickDay, 
         <button className={focusDay === null ? "on" : ""} onClick={() => onPickDay(null)}>Whole trip</button>
         {days.filter((day) => day.stops.length > 0).map((day) => (
           <button key={day.index} className={focusDay === day.index ? "on" : ""} onClick={() => onPickDay(day.index)}>
-            <i className="day-dot" style={{ background: dayColor(day.index) }} />
+            <i className="day-dot" style={{ "--day": dayColor(day.index) }} />
             {weekday(day, "short")}
           </button>
         ))}

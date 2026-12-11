@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS } from "@/lib/cards";
 import ActivityCard from "./ActivityCard";
 import Chat from "./Chat";
+import Photo from "./Photo";
 import { CalendarIcon, ChatIcon, CheckIcon, GridIcon, HeartIcon, LinkIcon } from "./Icons";
 import { Avatar } from "./People";
 import PlanView from "./PlanView";
@@ -59,7 +60,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
         if (arrived.length > 0) {
           setNewIds((list) => [...list, ...arrived.map((card) => card.id)]);
           const who = arrived[0].suggested_by || "Someone";
-          setToast(arrived.length === 1 ? `${who} added ${arrived[0].name}` : `${arrived.length} new ideas added`);
+          setToast(arrived.length === 1 ? `${who} added ${arrived[0].name}` : `${who} added ${arrived.length} ideas`);
           setTimeout(() => setToast(""), 4000);
           // Bring the new card into view so nobody has to hunt for it.
           setTimeout(() => document.getElementById(`card-${arrived[0].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
@@ -180,6 +181,11 @@ export default function TripApp({ tripId, checkoutUrl }) {
         ? b.likes.length - a.likes.length || a.name.localeCompare(b.name)
         : new Date(b.created_at) - new Date(a.created_at)
     );
+  // The three ideas the group likes most, shown above the grid.
+  const mostWanted = [...cards]
+    .filter((card) => card.likes.length > 0)
+    .sort((a, b) => b.likes.length - a.likes.length || a.name.localeCompare(b.name))
+    .slice(0, 3);
   const toVote = me ? cards.filter((card) => !card.likes.includes(me) && !card.skips.includes(me)).length : 0;
 
   return (
@@ -208,10 +214,10 @@ export default function TripApp({ tripId, checkoutUrl }) {
         <div className="top-people">
           <button className="btn-quiet" onClick={copyInvite}>
             {copied ? <CheckIcon size={16} /> : <LinkIcon size={16} />}
-            {copied ? "Link copied" : "Invite friends"}
+            {copied ? "Copied" : "Invite friends"}
           </button>
           <button className="me" onClick={() => setAskName(true)} aria-label={me ? `You are ${me}. Switch person` : "Pick your name"}>
-            {me ? <Avatar members={trip.members} name={me} size={30} /> : <span className="avatar avatar-none">?</span>}
+            {me ? <Avatar name={me} size={30} /> : <span className="avatar avatar-none">?</span>}
             <span>{me || "Who are you?"}</span>
           </button>
         </div>
@@ -231,9 +237,26 @@ export default function TripApp({ tripId, checkoutUrl }) {
               </p>
             </div>
             <div className="bank-people">
-              {trip.members.map((name) => <Avatar key={name} members={trip.members} name={name} size={30} />)}
+              {trip.members.map((name) => <Avatar key={name} name={name} size={30} />)}
             </div>
           </div>
+
+          {mostWanted.length === 3 && (
+            <section className="wanted" aria-label="Most wanted">
+              <h2 className="eyebrow">Most wanted</h2>
+              <div className="wanted-row">
+                {mostWanted.map((card) => (
+                  <button key={card.id} className="wanted-item" onClick={() => openCard(card.id)}>
+                    <Photo card={card} />
+                    <span className="wanted-text">
+                      <strong>{card.name}</strong>
+                      <span><HeartIcon size={14} filled /> {card.likes.length} of {trip.members.length}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           {cards.length > 0 && (
             <div className="filters">
@@ -257,14 +280,14 @@ export default function TripApp({ tripId, checkoutUrl }) {
 
           {cards.length === 0 ? (
             <div className="bank-empty">
-              <h2>No ideas yet</h2>
-              <p>Type a place in the group chat, or paste a TikTok, Instagram or Google Maps link. The card appears here a few seconds later.</p>
+              <h2>Nothing here yet</h2>
+              <p>Forward a TikTok to start the pile. A place name or a Google Maps link works too.</p>
               <button className="btn show-phone" onClick={() => go("chat")}>Open the chat</button>
             </div>
           ) : (
             <div className="grid">
               {visible.map((card) => (
-                <ActivityCard key={card.id} card={card} members={trip.members} me={me}
+                <ActivityCard key={card.id} card={card} me={me}
                   isNew={newIds.includes(card.id)} onToggleLike={(c) => vote(c, c.likes.includes(me) ? null : true)} />
               ))}
             </div>
@@ -272,7 +295,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
         </main>
 
         <aside className="side">
-          <Chat trip={trip} cards={cards} messages={messages} me={me} onSent={refresh} onOpenCard={openCard} />
+          <Chat trip={trip} cards={cards} messages={messages} me={me} open={view === "chat"} onSent={refresh} onOpenCard={openCard} />
         </aside>
 
         <main className="voting">
@@ -294,7 +317,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
             <div className="who">
               {trip.members.map((name) => (
                 <button key={name} className={name === me ? "who-btn on" : "who-btn"} onClick={() => chooseName(name)}>
-                  <Avatar members={trip.members} name={name} size={36} />
+                  <Avatar name={name} size={36} />
                   {name}
                 </button>
               ))}
