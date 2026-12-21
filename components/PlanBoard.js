@@ -11,13 +11,25 @@
 //   hoverId   the stop under the mouse. Its pin lights up.
 //   playing   the day being "played": the map visits its stops one by one.
 //
-// Used by the organizer's Plan view (with `onMove`) and the read-only share page.
+//   detailId  the stop whose details card is open (see StopDetails).
+//   form      the add or edit form, when it is open (see EventForm).
+//
+// It also works out two things every view draws the same way:
+//   conflicts  clashes with a reservation or between stops (findConflicts)
+//   ghosts     members' suggestions, each with the day and time it would land,
+//              drawn as dashed blocks on the calendar and dashed rows in the list
+//
+// Used by the organizer's Plan view (with `onMove` and `plan`) and the read-only share page.
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { findConflicts, moveCard } from "@/lib/itinerary";
+import { SHOW_DAY_EVENT } from "@/lib/suggestions";
+import EventForm from "./EventForm";
 import PlanDays from "./PlanDays";
 import PlanIdeas from "./PlanIdeas";
 import PlanMap from "./PlanMap";
+import StopDetails from "./StopDetails";
 
 // The calendar is only loaded when someone ticks it.
 const PlanCalendar = dynamic(() => import("./PlanCalendar"), { ssr: false, loading: () => <p className="cal-loading">Opening the calendar…</p> });
@@ -26,9 +38,13 @@ const SECONDS_PER_STOP = 2.8;
 const PANES = [["ideas", "Ideas"], ["calendar", "Calendar"]];
 // Below this width there is room for the map and one other view.
 const ROOM_FOR_THREE = 1360;
+// The views someone picked are remembered in this browser under this name.
+const VIEWS_KEY = "plan-it:plan-views";
 
 // `suggesting` is on for members: their moves are sent to the organizer as suggestions.
-export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, suggesting, head, fresh, children }) {
+// `plan` holds what this person may do to a stop (see StopDetails); it is empty on the share page.
+// `suggestions` are the open suggestions this person may see.
+export default function PlanBoard({ trip, days, bank, me = "", canEdit = false, plan = {}, suggestions = [], onMove, onMoveTo, onResize, suggesting, head, fresh, children }) {
   const boardRef = useRef(null);
   const quietUntil = useRef(0);   // while we scroll the page ourselves, scrolling does not change the day
   const timer = useRef(null);     // the "play the day" timer
@@ -36,31 +52,46 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
   const [activeId, setActiveId] = useState(null);
   const [hoverId, setHoverId] = useState(null);
   const [playing, setPlaying] = useState(null);
+  const [detailId, setDetailId] = useState(null);   // the stop whose details card is open
+  const [ghostId, setGhostId] = useState(null);     // the suggestion being pointed at
+  const [form, setForm] = useState(null);           // the add or edit form: { card } or { start }
+  const [jump, setJump] = useState(null);           // the day the calendar was last asked to show: { dayIndex, turn }
   // The map is always showing. The list (Ideas) and the calendar can each be
   // switched on or off beside it, and at least one of them stays on.
   const [show, setShow] = useState({ ideas: true, calendar: false, map: true });
+  // A phone or small laptop has room for the map and one other view. There
+  // the two are a switch (one or the other), and they are drawn as one.
+  const [tight, setTight] = useState(false);
 
   function toggle(pane) {
     const other = pane === "ideas" ? "calendar" : "ideas";
     const next = { ...show, [pane]: !show[pane] };
-    // A phone or small laptop has room for the map and one other view, so
-    // there the two work as a switch. So does turning off the last one.
-    const tight = window.innerWidth < ROOM_FOR_THREE;
-    if (next[pane] && tight) next[other] = false;
+    // With room for one, turning one on turns the other off. So does turning off the last one.
+    if (next[pane] && window.innerWidth < ROOM_FOR_THREE) next[other] = false;
     if (!next.ideas && !next.calendar) next[other] = true;
     setShow(next);
+    // Remember the choice for the next visit.
+    try { localStorage.setItem(VIEWS_KEY, next.ideas && next.calendar ? "both" : next.calendar ? "calendar" : "ideas"); } catch { /* private browsing: nothing to remember */ }
   }
 
-  // A wide screen starts with all three views: list, map and calendar.
-  // A laptop without room for three starts with the map and the calendar.
-  // (A phone keeps the list under the map.)
+  // The views start as they were left last time. Without that, a wide screen
+  // starts with all three views (list, map and calendar), a laptop without
+  // room for three starts with the map and the calendar, and a phone keeps
+  // the list under the map.
   // If the window is made narrower while three are on, the list steps aside.
   useEffect(() => {
     const fit = () => {
+      setTight(window.innerWidth < ROOM_FOR_THREE);
       if (window.innerWidth < ROOM_FOR_THREE) setShow((now) => (now.ideas && now.calendar && now.map ? { ...now, ideas: false } : now));
     };
     const start = requestAnimationFrame(() => {
-      if (window.innerWidth >= ROOM_FOR_THREE) setShow({ ideas: true, calendar: true, map: true });
+      const roomy = window.innerWidth >= ROOM_FOR_THREE;
+      setTight(!roomy);
+      let saved = null;
+      try { saved = localStorage.getItem(VIEWS_KEY); } catch { /* nothing remembered */ }
+      if (saved === "ideas") setShow({ ideas: true, calendar: false, map: true });
+      else if (saved === "calendar") setShow({ ideas: false, calendar: true, map: true });
+      else if (roomy) setShow({ ideas: true, calendar: true, map: true });
       else if (window.innerWidth >= 1000) setShow({ ideas: false, calendar: true, map: true });
     });
     window.addEventListener("resize", fit);
@@ -121,6 +152,95 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
     tryOnMap(id);
   }
 
+  // ----- details, suggestions and clashes -----
+  // Every card the plan knows: the stops, the stays over nights, and the ideas not in the plan.
+  const stays = [...new Map(days.flatMap((day) => day.stays || []).map((stay) => [stay.id, stay])).values()];
+  const allCards = [...days.flatMap((day) => day.stops), ...stays, ...(bank || [])];
+  const conflicts = findConflicts(days);
+  const detailCard = allCards.find((card) => card.id === detailId) || null;
+
+  // Each suggestion as a "ghost": the stop, and the day and time it would land.
+  // Older suggestions did not save a time, so it is worked out here the same way the planner would.
+  const ghostKey = `${JSON.stringify(suggestions)}|${placesKey}`;
+  const ghosts = useMemo(() => {
+    const list = [];
+    for (const suggestion of suggestions) {
+      const card = allCards.find((c) => c.id === suggestion.cardId);
+      if (!card) continue;
+      if (suggestion.dayIndex == null) {
+        // "Take it out": the ghost sits on the stop itself.
+        if (card.status === "scheduled") list.push({ id: suggestion.id, suggestion, card, dayIndex: card.day_index, startMin: card.start_min, durationMin: card.duration_min, remove: true });
+        continue;
+      }
+      let startMin = suggestion.startMin;
+      if (startMin == null && trip) startMin = moveCard(trip, allCards, card.id, suggestion.dayIndex).start;
+      if (startMin == null) startMin = card.start_min ?? 12 * 60;
+      list.push({ id: suggestion.id, suggestion, card, dayIndex: suggestion.dayIndex, startMin, durationMin: card.duration_min, remove: false });
+    }
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ghostKey]);
+
+  // Opens a stop's details card, and shows it on the map.
+  function openStop(card) {
+    stopPlaying();
+    setTrying(null);
+    setActiveId(card.id);
+    if (card.status === "scheduled") setFocusDay(card.day_index);
+    setGhostId(null);
+    setDetailId(card.id);
+  }
+  function openGhost(ghost) {
+    if (!ghost) return;
+    setGhostId(ghost.id);
+    setDetailId(ghost.card.id);
+  }
+  // Opens the form for a new event. `dayIndex` is the day it starts on, when one was picked.
+  function addEvent(dayIndex) {
+    setDetailId(null);
+    setForm({ start: { dayIndex: dayIndex ?? focusDay ?? 0, startMin: 12 * 60 } });
+  }
+
+  // The trip page asks for a day to be shown (the "next step" line about a
+  // suggestion was tapped): switch to the calendar, go to that day and point
+  // at the ghost block.
+  useEffect(() => {
+    const showDay = (event) => {
+      const { dayIndex, suggestionId } = event.detail || {};
+      const ghost = ghosts.find((g) => g.id === suggestionId);
+      const day = dayIndex ?? ghost?.dayIndex ?? null;
+      clearTimeout(timer.current);
+      setPlaying(null);
+      setActiveId(null);
+      setGhostId(suggestionId || null);
+      if (day != null) setFocusDay(day);
+      setJump((before) => ({ dayIndex: day, turn: (before?.turn || 0) + 1 }));
+      setShow((now) => (window.innerWidth < ROOM_FOR_THREE ? { ...now, ideas: false, calendar: true } : { ...now, calendar: true }));
+      quietUntil.current = Date.now() + 1500;
+      // Once the calendar has drawn, bring the ghost block (or the calendar) into
+      // view: on a phone it sits under the map. The calendar loads on first use,
+      // so look for it a few times.
+      let tries = 0;
+      const bring = () => {
+        const board = boardRef.current;
+        const target = board?.querySelector(".board-cal .ghost-block.on") || (tries >= 8 ? board?.querySelector(".board-cal .fc") : null);
+        if (target) {
+          // On a laptop the calendar scrolls inside its own panel.
+          if (window.innerWidth >= 1000) return target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          // On a phone the map and the calendar's heading stick to the top, so aim just below them.
+          const head = board.querySelector(".cal-head");
+          const covered = (parseFloat(getComputedStyle(head).top) || 0) + head.offsetHeight;
+          return window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - covered - 48, behavior: "smooth" });
+        }
+        tries += 1;
+        if (tries <= 12) setTimeout(bring, 250);
+      };
+      setTimeout(bring, 250);
+    };
+    window.addEventListener(SHOW_DAY_EVENT, showDay);
+    return () => window.removeEventListener(SHOW_DAY_EVENT, showDay);
+  }, [ghosts]);
+
   const hush = (ms = 1100) => { quietUntil.current = Date.now() + ms; };
   const scrollTo = (element) => { hush(); element?.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
 
@@ -133,6 +253,8 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
   function pickStop(card, from) {
     stopPlaying();
     setTrying(null);
+    // A stay has no row of its own in the list, so its pin opens the details card.
+    if (from === "map" && stays.some((stay) => stay.id === card.id)) return openStop(card);
     const again = activeId === card.id;
     setActiveId(again ? null : card.id);
     setFocusDay(card.day_index);
@@ -211,7 +333,12 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
     };
   }, [show.ideas, show.map, show.calendar]);
 
-  const board = { focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying, changed: changed.ids, tryOnMap: onMove ? tryOnMap : null };
+  const board = {
+    focusDay, activeId, playing, pickStop, setHoverId, play, stopPlaying, changed: changed.ids, tryOnMap: onMove ? tryOnMap : null,
+    me, open: openStop, openGhost, ghosts, ghostId, conflicts, legs: trip?.legs || null,
+    setLeg: plan.setLeg || null,           // the organizer can change how a leg is travelled
+    add: plan.create ? addEvent : null,    // and add an event, stay or flight
+  };
 
   // Which views are on, as a class: "views-im" is the usual list beside the
   // map, "views-imc" adds the calendar, "views-mc" is map and calendar, and so on.
@@ -225,9 +352,10 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
         {head}
         <fieldset className="panes">
           <legend>Show</legend>
+          {/* With room for both they are two checkboxes; with room for one, a switch between the two. */}
           {PANES.map(([pane, label]) => (
             <label key={pane}>
-              <input type="checkbox" checked={show[pane]} onChange={() => toggle(pane)} />
+              <input type={tight ? "radio" : "checkbox"} name={tight ? "plan-view" : undefined} checked={show[pane]} onChange={() => toggle(pane)} />
               {label}
             </label>
           ))}
@@ -238,16 +366,41 @@ export default function PlanBoard({ days, bank, onMove, onMoveTo, onResize, sugg
       </div>
       {show.calendar && (
         <div className="board-cal">
-          <PlanCalendar days={days} activeId={activeId} changed={changed.ids} focusDay={focusDay} onShowDay={setFocusDay} playing={playing} onPlay={play} onStopPlaying={stopPlaying} onPickStop={(card) => pickStop(card, "calendar")} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} onResize={onResize} />
+          <PlanCalendar days={days} legs={board.legs} activeId={activeId} changed={changed.ids} focusDay={focusDay} onShowDay={setFocusDay} playing={playing} onPlay={play} onStopPlaying={stopPlaying}
+            onOpen={openStop} onOpenGhost={openGhost} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} onResize={onResize}
+            onSetLeg={board.setLeg} onAdd={board.add} onRefuse={plan.say} ghosts={ghosts} ghostId={ghostId} conflicts={conflicts} jump={jump} me={me} />
         </div>
       )}
       <div className="board-days">
         {/* Beside the calendar, the organizer's list shows the ideas still waiting; otherwise, the timed days. */}
         {show.calendar && onMove
-          ? <PlanIdeas bank={bank} days={days} onMove={onMove} onTry={tryOnMap} tryingId={tryCard?.id} suggesting={suggesting} />
+          ? <PlanIdeas bank={bank} days={days} onMove={onMove} onTry={tryOnMap} tryingId={tryCard?.id} suggesting={suggesting} onAdd={board.add} onOpen={openStop} />
           : <PlanDays days={days} bank={bank} onMove={onMove} suggesting={suggesting} board={board} />}
         {children}
       </div>
+
+      {/* The details card of the stop that was tapped. */}
+      {detailCard && !form && (
+        <StopDetails
+          key={detailCard.id}
+          card={detailCard} trip={trip} days={days} me={me} canEdit={canEdit} conflicts={conflicts} plan={plan}
+          suggestions={suggestions.filter((s) => s.cardId === detailCard.id)}
+          onEdit={plan.edit ? () => setForm({ card: detailCard }) : undefined}
+          onClose={() => { setDetailId(null); setGhostId(null); }}
+        />
+      )}
+      {/* Adding an event, stay or flight, or editing a stop. */}
+      {form && (
+        <EventForm
+          trip={trip} days={days} card={form.card || null} start={form.start} stays={allCards.filter((card) => card.kind === "stay")}
+          onClose={() => setForm(null)}
+          onSave={async (body) => {
+            const problem = await (form.card ? plan.edit(body) : plan.create(body));
+            if (!problem) setForm(null);
+            return problem;
+          }}
+        />
+      )}
     </div>
   );
 }

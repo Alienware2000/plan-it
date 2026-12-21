@@ -1,0 +1,443 @@
+/* The plan: the calendar, the stop details card, travel chips, custom
+   events, reservations and suggestion "ghost" blocks.
+   Follow DESIGN.md. Colours and spacing come from the variables at the top
+   of app/globals.css. This file loads after globals.css, so a rule here
+   wins over one there with the same selector.
+
+   In this file, top to bottom:
+     1. the details card and the event form (a sheet on a phone, a dialog on a laptop)
+     2. travel chips and their list of ways to travel
+     3. locks, clashes and suggestion ghosts in the list
+     4. the same in the calendar, plus the stay bar and phone dragging
+     5. small pieces: Add event, the start screen's list, the map's stay pin */
+
+/* ---------- 1. the details card and the event form ---------- */
+
+.stop-detail-back {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(26, 26, 26, 0.4); animation: fade-in 250ms var(--ease-out);
+}
+.stop-detail {
+  --day: var(--ink-3);
+  position: relative; width: 100%; max-width: 480px; max-height: calc(100dvh - 56px);
+  overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); border-radius: 28px 28px 0 0; box-shadow: var(--e2);
+  animation: sheet-in 400ms var(--ease-drawer);
+}
+.stop-detail-photo { display: block; width: 100%; height: 168px; object-fit: cover; background: var(--sunk); border-radius: 28px 28px 0 0; }
+.stop-detail-nophoto { height: 84px; display: grid; place-items: center; color: var(--ink-3); }
+.stop-detail-close {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--sunk); color: var(--ink);
+}
+.stop-detail-close-float { position: absolute; top: 12px; right: 12px; z-index: 2; background: rgba(255, 255, 255, 0.9); box-shadow: var(--e1); }
+.stop-detail-body { display: grid; gap: 12px; padding: 16px 20px calc(20px + env(safe-area-inset-bottom)); }
+.stop-detail-kind { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-2); }
+.stop-detail h2 { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 30px; letter-spacing: -0.02em; margin-top: -4px; overflow-wrap: anywhere; }
+.stop-detail-time { display: flex; align-items: flex-start; gap: 8px; font-size: 15px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stop-detail-time svg { flex: none; margin-top: 2px; color: var(--ink-2); }
+.stop-detail-time span { color: var(--ink-2); font-weight: 400; }
+
+.stop-detail-facts { display: grid; gap: 10px; margin: 0; }
+.stop-detail-facts div { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 12px; align-items: start; }
+.stop-detail-facts dt { color: var(--ink-2); padding-top: 2px; }
+.stop-detail-facts dt span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* read aloud, not shown */
+.stop-detail-facts dd { margin: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.stop-detail-facts a { color: var(--dusk); font-weight: 600; text-underline-offset: 3px; }
+.stop-detail-guests { display: flex; align-items: center; gap: 10px; }
+.stop-detail-guests > span { display: flex; }
+.stop-detail-guests .avatar { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface); }
+.stop-detail-guests .avatar:first-child { margin-left: 0; }
+.stop-detail-notes { padding: 12px 14px; border-radius: 14px; background: var(--tint-marigold); font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.stop-detail-why { font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.stop-detail-from { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* The row of things to do: a small picture over a word, like Google Calendar's. */
+.stop-detail-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 8px; }
+.stop-detail-actions button {
+  display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 60px; padding: 8px 4px;
+  border-radius: 14px; background: var(--sunk); font-size: 12px; line-height: 14px; font-weight: 600; text-align: center;
+  transition: transform 140ms var(--ease-out);
+}
+.stop-detail-actions button:active { transform: scale(0.97); }
+.stop-detail-actions button:disabled { opacity: 0.55; }
+.stop-detail-actions .stop-detail-danger { color: #B3261E; }
+@media (hover: hover) and (pointer: fine) { .stop-detail-actions button:hover { background: #DDD9D0; } }
+
+/* Move, Duplicate, Suggest and "Delete?" open in place, under the actions. */
+.stop-detail-panel { display: grid; gap: 8px; padding: 16px; border-radius: 20px; background: var(--bg); }
+.stop-detail-panel h3 { font-size: 16px; line-height: 22px; font-weight: 600; }
+.stop-detail-hint { font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.stop-detail-when { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stop-detail-when label { display: grid; gap: 4px; min-width: 0; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-2); }
+.stop-detail-when label:first-child { grid-column: 1 / -1; }
+.stop-detail-when select, .stop-detail-when input[type="time"],
+.event-field input, .event-field select, .event-field textarea {
+  width: 100%; min-width: 0; height: 48px; padding: 0 12px; border: 0; border-radius: 14px;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline);
+  font-size: 16px; font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.stop-detail-when .stop-detail-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--ink); }
+.stop-detail-check input { width: 20px; height: 20px; accent-color: var(--forest); }
+.stop-detail-when .form-error { grid-column: 1 / -1; }
+.stop-detail-when-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.stop-detail-when-actions .btn, .stop-detail-when-actions .btn-quiet { height: 44px; padding: 0 18px; }
+.stop-detail-confirm { background: #B3261E; box-shadow: none; }
+
+/* "Enjoyed?" at the foot of the card. */
+.stop-detail-enjoyed { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; margin-top: 4px; padding-top: 14px; box-shadow: 0 -1px 0 var(--hairline); }
+.stop-detail-enjoyed > span { font-size: 14px; line-height: 20px; font-weight: 600; }
+.stop-detail-enjoyed div { display: flex; justify-content: flex-end; gap: 6px; }
+.stop-detail-enjoyed button {
+  min-width: 0; height: 40px; padding: 0 12px; border-radius: 999px; background: var(--sunk);
+  font-size: 13px; font-weight: 600; white-space: nowrap; transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+.stop-detail-enjoyed button:active { transform: scale(0.97); }
+.stop-detail-enjoyed button.on { background: var(--forest); color: #fff; }
+.stop-detail-enjoyed p { grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+
+/* The event form shares the sheet. */
+.event-form { display: grid; gap: 14px; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
+.event-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.event-head h2 { margin: 0; font-size: 24px; line-height: 30px; }
+.event-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 999px; background: var(--sunk); }
+.event-kinds button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 6px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.event-kinds button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(26, 26, 26, 0.12); }
+.event-prefill { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--tint-forest); font-size: 13px; line-height: 16px; font-weight: 600; color: var(--forest); }
+.event-prefill .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); color: var(--forest); }
+.event-field { display: grid; gap: 4px; min-width: 0; }
+.event-field > span { font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-2); }
+.event-field em { font-style: normal; font-weight: 400; color: var(--ink-3); margin-left: 4px; }
+.event-field small { font-size: 12px; line-height: 16px; color: var(--ink-3); }
+.event-field input, .event-field select, .event-field textarea { background: var(--bg); box-shadow: none; }
+.event-field textarea { height: auto; min-height: 64px; padding: 12px; line-height: 22px; resize: vertical; }
+.event-when { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.event-when > :first-child { grid-column: 1 / -1; }   /* the day on its own line, then start and end side by side */
+.event-when-stay { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.event-when-stay > :first-child { grid-column: auto; }
+.event-guests { display: flex; flex-wrap: wrap; gap: 6px; }
+.event-guests button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 7px; border-radius: 999px; background: var(--bg); font-size: 14px; font-weight: 600; color: var(--ink-3); }
+.event-guests button .avatar { opacity: 0.45; }
+.event-guests button.on { background: var(--tint-forest); color: var(--forest); }
+.event-guests button.on .avatar { opacity: 1; }
+.event-lock { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--bg); cursor: pointer; }
+.event-lock input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--forest); }
+.event-lock span { display: grid; gap: 2px; }
+.event-lock b { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 600; }
+.event-lock small { font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.event-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+@media (min-width: 900px) {
+  .stop-detail-back { align-items: center; padding: 24px; }
+  .stop-detail { border-radius: 28px; max-height: calc(100dvh - 48px); animation: pop-in 250ms var(--ease-out); }
+  .stop-detail-photo { height: 200px; }
+  .stop-detail-nophoto { height: 72px; }
+  .stop-detail-body { padding: 20px 24px 24px; }
+  .event-form { padding: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .stop-detail { animation: fade-in 250ms linear; } }
+
+/* A toast shown while a card is open sits above it, at the very top of the screen so it does not cover the card's buttons. */
+.planning .toast { z-index: 45; }
+/* A reason for a refused move can be a full sentence, so on the plan a toast may run to a second line. */
+.planning .toast, .planning .toast-act span { white-space: normal; text-overflow: clip; }
+.planning .toast { width: max-content; border-radius: 24px; }
+.board:has(.stop-detail-back) ~ .toast { top: calc(env(safe-area-inset-top) + 12px); bottom: auto; }
+
+/* ---------- 2. travel chips ---------- */
+
+.leg-chip {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 10px;
+  border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline);
+  font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums;
+  transition: transform 140ms var(--ease-out);
+}
+.leg-chip::after { content: ""; position: absolute; inset: -8px -4px; }   /* a bigger place to tap */
+.leg-chip:active { transform: scale(0.97); }
+.leg-chip.on { box-shadow: inset 0 0 0 2px var(--dusk); color: var(--ink); }
+.leg-chip-chosen { color: var(--forest); background: var(--tint-forest); box-shadow: none; }
+.leg-chip-plain { height: auto; padding: 0; background: none; box-shadow: none; font-weight: 400; color: var(--ink-3); }
+.leg-chip-plain::after { content: none; }
+@media (hover: hover) and (pointer: fine) { button.leg-chip:hover { color: var(--ink); box-shadow: inset 0 0 0 1px rgba(26, 26, 26, 0.28); } }
+.hop { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; padding: 6px 0 6px 30px; }
+
+.leg-menu {
+  position: fixed; z-index: 60; display: grid; gap: 2px; padding: 8px;
+  border-radius: 16px; background: var(--surface); box-shadow: var(--e2), inset 0 0 0 1px var(--hairline);
+  animation: fade-in 200ms var(--ease-out);
+}
+.leg-menu-title { padding: 6px 10px 4px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leg-menu button {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto 16px; align-items: center; gap: 10px;
+  min-height: 44px; padding: 0 10px; border-radius: 12px; text-align: left; font-size: 15px;
+}
+.leg-menu button b { font-weight: 600; }
+.leg-menu button span { font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.leg-menu button small { font-size: 11px; line-height: 14px; color: var(--ink-3); }
+.leg-menu button.on { background: var(--tint-forest); color: var(--forest); }
+.leg-menu button:disabled { opacity: 0.6; }
+@media (hover: hover) and (pointer: fine) { .leg-menu button:not(.on):hover { background: var(--bg); } }
+.leg-menu-note { padding: 6px 10px 4px; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+
+/* ---------- 3. locks, clashes and ghosts in the list ---------- */
+
+.lock-tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px 0 7px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 12px; line-height: 1; font-weight: 600; }
+.lock-note { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--bg); font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.lock-note svg { flex: none; margin-top: 2px; color: var(--ink); }
+.lock-warning { padding: 8px 12px; border-radius: 12px; background: var(--tint-petal); color: #8F251D; font-size: 13px; line-height: 18px; font-weight: 600; text-align: left; }
+.stops .lock-warning { margin: 0 0 6px; }
+.lock-warning-top { display: block; width: 100%; margin: 0 0 12px; padding: 10px 14px; font-weight: 400; }
+.lock-warning-top b { font-weight: 600; }
+
+/* A locked stop: a lock by its time, and it does not ask to be dragged. */
+.stop.lock-stop { cursor: pointer; box-shadow: inset 0 0 0 1.5px rgba(26, 26, 26, 0.22); }
+.stop.lock-stop.on { box-shadow: 0 0 0 2px var(--dusk); }
+.stop.lock-clash { box-shadow: inset 0 0 0 2px var(--cherry); }
+.stop-text time { display: inline-flex; align-items: center; gap: 5px; }
+.stop-text time em { font-style: normal; font-weight: 600; color: var(--ink); }
+.stop-text strong svg { vertical-align: -2px; color: var(--ink-2); }
+.lock-badge { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: var(--e1); }
+.event-nophoto { display: grid; place-items: center; color: var(--ink-3); }
+
+/* A suggestion in the list: a dashed row, not filled. */
+.ghost-row {
+  display: grid; grid-template-columns: 8px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%;
+  margin: 6px 0; padding: 10px 12px 10px 14px; border-radius: 12px; text-align: left;
+  background: transparent; border: 1.5px dashed var(--ink-3);
+  scroll-margin: calc(var(--stick) + 84px) 0 calc(var(--nav-height) + 24px);
+}
+.ghost-row .stop-text strong { color: var(--ink-2); }
+.ghost-row.on { border-color: var(--dusk); box-shadow: 0 0 0 2px var(--tint-dusk); }
+
+/* The one line about suggestions waiting. It jumps to the calendar. */
+.ghost-line {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px;
+  background: var(--surface); box-shadow: var(--e1); text-align: left; font-size: 14px; line-height: 20px; font-weight: 600;
+}
+.ghost-line i { flex: none; width: 18px; height: 14px; border-radius: 4px; border: 1.5px dashed var(--ink-2); }
+.ghost-line span { flex: 1; min-width: 0; }
+.ghost-line b { flex: none; font-weight: 600; color: var(--dusk); }
+
+/* A suggestion in the details card: who asked for what, and the answer buttons. */
+.ghost-ask { display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1.5px dashed var(--ink-3); }
+.ghost-ask p { font-size: 14px; line-height: 20px; }
+.ghost-ask b { font-weight: 600; }
+.ghost-ask div { display: flex; gap: 8px; }
+.ghost-ask .btn, .ghost-ask .btn-quiet { height: 44px; padding: 0 18px; }
+
+/* In the one-row heading (map and calendar without the list) the line is a small pill in the row. */
+@media (min-width: 1000px) {
+  .views-mc .ghost-line, .views-m .ghost-line, .views-c .ghost-line { order: 2; flex: 0 1 auto; width: auto; margin: 0; padding: 8px 14px; white-space: nowrap; }
+  .views-mc .lock-warning-top, .views-m .lock-warning-top, .views-c .lock-warning-top { order: 4; flex: 1 1 100%; margin: 0; }
+}
+
+/* ---------- 4. the calendar ---------- */
+
+/* Travel between two blocks: the label is a real button for the organizer. */
+.board-cal .cal-hop .leg-chip { pointer-events: auto; height: 20px; padding: 0 8px 0 6px; gap: 4px; font-size: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px rgba(26, 26, 26, 0.08); color: var(--ink-2); font-weight: 600; }
+.board-cal .cal-hop .leg-chip-chosen { color: var(--forest); background: var(--tint-forest); }
+.board-cal .cal-hop .leg-chip.on { box-shadow: 0 0 0 2px var(--dusk); }
+.board-cal .cal-hop .leg-chip svg { width: 12px; height: 12px; }
+.cal-one .cal-hop .leg-chip { height: 22px; font-size: 13px; padding: 0 10px 0 8px; }
+.cal-playing .cal-hop .leg-chip { opacity: 0.45; }
+@container (max-width: 520px) { .cal:not(.cal-one) .cal-hop .leg-chip svg { display: none; } .cal:not(.cal-one) .cal-hop .leg-chip { padding: 0 7px; } }
+
+/* What can move looks like it can; what is locked looks locked. */
+.board-cal .cal-stop.lock-block, .board-cal .cal-stop.lock-block.fc-event-draggable { cursor: pointer; box-shadow: inset 0 0 0 1.5px rgba(26, 26, 26, 0.3); }
+.board-cal .cal-stop.lock-block.on { box-shadow: 0 0 0 2px var(--dusk); }
+.board-cal .cal-stop.lock-clash, .board-cal .cal-stop.lock-block.lock-clash.fc-event-draggable { box-shadow: inset 0 0 0 2px var(--cherry); }
+.cal-block b svg { display: inline-block; vertical-align: -1px; margin-right: 4px; color: var(--ink); }
+.cal-block em { font-style: normal; }
+
+/* A suggestion: a dashed outline, not filled, like an invite nobody has answered.
+   It lies over the column, set to the right so the stop under it can still be read. */
+.board-cal .fc-bg-event.ghost-slot { background: transparent; opacity: 1; overflow: visible; }
+.ghost-block {
+  position: absolute; top: 1px; bottom: 2px; left: 30%; right: 2px; pointer-events: auto;
+  display: grid; align-content: start; gap: 1px; padding: 5px 8px; overflow: hidden; text-align: left;
+  border-radius: 12px; border: 1.5px dashed var(--ink-2); background: rgba(255, 255, 255, 0.86);
+}
+.ghost-block b { font-weight: 600; font-size: 13px; line-height: 16px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ghost-block span { font-size: 11px; line-height: 14px; color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ghost-block.on { border-color: var(--dusk); box-shadow: 0 0 0 3px var(--tint-dusk); animation: changed-settle 320ms var(--ease-out); }
+@container (max-width: 520px) { .cal:not(.cal-one) .ghost-block { left: 14%; padding: 4px 6px; } }
+.cal-one .ghost-block { left: 45%; padding: 8px 12px; }
+.cal-one .ghost-block b { font-size: 15px; line-height: 20px; }
+.cal-one .ghost-block span { font-size: 13px; line-height: 16px; }
+.cal-playing .ghost-block { display: none; }
+@media (hover: hover) and (pointer: fine) { .ghost-block:hover { background: #fff; border-color: var(--ink); } }
+
+/* Where the group is staying: a bar across the top of the days it covers. */
+.board-cal .fc-daygrid-body, .board-cal .fc-daygrid-body table { width: 100% !important; }
+.board-cal .fc-daygrid-day-events { margin: 0 !important; min-height: 0 !important; }
+.board-cal .fc-daygrid-day-frame { min-height: 0 !important; padding: 2px 0; }
+.board-cal .fc-daygrid-day-bottom { display: none; }
+.board-cal .fc-timegrid-divider { display: none; }
+.board-cal .event-staybar { margin: 2px 6px 4px 5px; border: 0; border-radius: 999px; background: var(--tint-forest); cursor: pointer; }
+.board-cal .event-staybar .fc-event-main { color: var(--forest); padding: 0; }
+.board-cal .event-staybar.on { box-shadow: 0 0 0 2px var(--dusk); }
+.event-staybar-text { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; }
+.event-staybar-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.event-staybar-text svg { flex: none; }
+.event-staybar-axis { display: grid; place-items: center; height: 24px; color: var(--ink-3); }
+
+/* The plus by the calendar: add an event. */
+.event-plus { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); color: var(--ink); box-shadow: var(--e1); }
+@container (max-width: 400px) { .event-plus { width: 36px; height: 36px; } }
+/* With the plus in the heading, Play is a round button sooner, so the days' names still fit. */
+@container (max-width: 600px) { .cal-play { width: 40px; padding: 0; justify-content: center; font-size: 0; gap: 0; } }
+
+/* Phones: press and hold a block, then drag. The phone's own long-press menu
+   and text selection stay out of the way, and a quick swipe still scrolls. */
+.board-cal .cal-stop, .board-cal .cal-stop * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.board-cal .cal-stop.fc-event-selected { box-shadow: 0 0 0 2px var(--dusk), var(--e3); transform: scale(1.02); z-index: 6 !important; }
+.board-cal .cal-stop.fc-event-selected::before, .board-cal .cal-stop.fc-event-selected::after { content: none; }
+.board-cal .fc-event-selected .fc-event-resizer { display: none; }
+@media (max-width: 999px) {
+  /* The day switch is back on phones, so there is a way from one day to three. */
+  .cal-switch { display: inline-flex; }
+  .views-mc .cal-head { flex-wrap: wrap; row-gap: 8px; }
+  .views-mc .cal-title { flex: 1 1 100%; display: flex; align-items: baseline; gap: 10px; }
+}
+
+/* ---------- 5. small pieces ---------- */
+
+/* "Add event", above the ideas that are not in the plan. */
+.event-add { width: 100%; margin: 16px 0 4px; }
+.ideas-col .event-add { margin: 0 0 20px; }
+.event-open { cursor: pointer; text-align: left; }
+button.event-open { display: grid; flex: 1; min-width: 0; }
+
+/* Where the group sleeps, at the top of a day in the list. */
+.event-stay {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 8px; padding: 8px 14px; border-radius: 12px;
+  background: var(--tint-forest); color: var(--forest); text-align: left; font-size: 14px; line-height: 20px;
+}
+.event-stay svg { flex: none; }
+.event-stay b { font-weight: 600; }
+
+/* Before the first plan: what is already set. */
+.event-fixed { width: 100%; padding: 14px 16px; border-radius: 20px; background: var(--surface); box-shadow: var(--e1); }
+.plan-start .event-fixed p { font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-2); }
+.event-fixed ul { display: grid; gap: 8px; margin-top: 10px; }
+.event-fixed li button { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 -8px; padding: 0 8px; box-sizing: content-box; border-radius: 12px; text-align: left; font-size: 14px; line-height: 20px; cursor: pointer; }
+.event-fixed li button:active { background: var(--sunk); }
+@media (hover: hover) and (pointer: fine) { .event-fixed li button:hover { background: var(--bg); } }
+.event-fixed ul { gap: 0; }
+/* The question a rebuild asks first. */
+.event-ask { font-size: 15px; line-height: 22px; color: var(--ink-2); }
+/* Why an idea was left out of the plan. */
+.stop-text .event-why { display: block; margin-top: 2px; }
+.event-fixed li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event-fixed li span { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-start .btn-quiet { min-width: 210px; }
+
+/* The stay's pin on the map: a bed on Forest. */
+.event-pin b { background: var(--forest); color: #fff; }
+.pin b svg { display: block; }
+
+/* ---------- 6. fixes after testing ---------- */
+
+/* The list of ways to travel is placed by LegChip once it knows its own height. */
+.leg-menu { left: 8px; top: 8px; width: 248px; max-width: calc(100vw - 16px); }
+
+/* A short gap between two blocks has no room for a whole chip. The chip is
+   then just the picture and the minutes, and it is pulled up (PlanCalendar
+   works out how far) over the foot of the stop before, so it ends where the
+   gap ends. The next stop's name stays clear. */
+.board-cal .fc-bg-event.leg-hop-tight, .cal-one .fc-bg-event.leg-hop-tight { align-content: start; align-items: start; }
+.leg-hop-lift { display: block; line-height: 0; }
+.board-cal .cal-hop .leg-chip-tight, .cal-one .cal-hop .leg-chip-tight { height: 18px; padding: 0 7px 0 5px; font-size: 11px; }
+.board-cal .cal-hop .leg-chip-tight::after { inset: -3px -4px 0; }
+/* With a mouse, the part of that chip lying over the stop before lets the
+   pointer through, so the foot of the block can be dragged anywhere along
+   its edge to change the visit's length. The chip is pressed on its lower
+   part: the gap itself and a few pixels below it. (`--leg-over` is how much
+   of the chip lies over the block; PlanCalendar sets it.) The grip mark of
+   that block moves to the left, clear of the chip. */
+@media (hover: hover) and (pointer: fine) {
+  /* (a mouse does not need the bigger place to tap, which reached up over the foot of the block above) */
+  .board-cal .cal-hop .leg-chip::after { top: 0; }
+  .board-cal .cal-hop .leg-hop-lift .leg-chip-tight { pointer-events: none; }
+  .board-cal .cal-hop .leg-hop-lift .leg-chip-tight::after { pointer-events: auto; cursor: pointer; inset: var(--leg-over, 0px) -4px -6px; }
+  .board-cal .cal-stop.leg-on-foot:hover .fc-event-resizer-end::after { left: 12px; margin-left: 0; }
+}
+
+/* Narrow day columns (three days on a phone): the chip drops "by transit" and
+   keeps the picture, so it fits inside its column. Blocks drop the day dot and
+   the kind picture, so the name gets the room. */
+@container (max-width: 420px) {
+  .cal:not(.cal-one) .cal-hop .leg-chip-way { display: none; }
+  .cal:not(.cal-one) .cal-hop .leg-chip svg { display: block; }
+  .cal:not(.cal-one) .cal-hop .leg-chip { padding: 0 7px 0 5px; }
+  .board-cal .fc-bg-event.cal-hop { padding-right: 4px; }
+  .cal:not(.cal-one) .cal-block .event-kind { display: none; }
+}
+@container (max-width: 520px) {
+  .cal:not(.cal-one) .cal-block { grid-template-columns: minmax(0, 1fr); padding-left: 9px; }
+  .cal:not(.cal-one) .cal-block > i { display: none; }
+}
+/* A chip without its words always keeps its picture. */
+.cal:not(.cal-one) .cal-hop .leg-chip.leg-chip-tight svg { display: block; }
+
+/* A name too long for its block ends in "…" instead of being cut mid-letter. */
+.cal-block b { overflow-wrap: anywhere; }
+.cal-mid .cal-block b, .cal-one .cal-block b { display: block; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Two stops at the same time. FullCalendar would squeeze them side by side
+   into slivers. Instead the earlier one keeps the whole column and the later
+   one lies over it, set in a little from the left.
+   When the two start at the same time (or nearly), the one on top would hide
+   the other's name. So the one underneath shows its name alone on its top
+   line, and the one on top is drawn one line lower (`lock-drop`), or half a
+   line when it starts a little later anyway (`lock-drop-half`). Both names
+   then have the width of the column, like any other block. */
+.board-cal .fc-timegrid-event-harness:has(> .lock-under) { left: 0 !important; right: 0 !important; z-index: 1 !important; }
+.board-cal .fc-timegrid-event-harness:has(> .lock-over) { left: 12% !important; right: 0 !important; z-index: 2 !important; }
+.board-cal .fc-timegrid-event-harness:has(> .lock-drop-2) { left: 24% !important; z-index: 3 !important; }
+/* (three days on a phone: the columns are narrow, so the one on top is set in less) */
+@container (max-width: 520px) { .cal:not(.cal-one) .fc-timegrid-event-harness:has(> .lock-over) { left: 7% !important; } .cal:not(.cal-one) .fc-timegrid-event-harness:has(> .lock-drop-2) { left: 14% !important; } }
+.board-cal .cal-stop.lock-drop { top: 21px; min-height: 22px; }
+.board-cal .cal-stop.lock-drop-half { top: 12px; }
+.board-cal .cal-stop.lock-drop-2 { top: 42px; }
+/* (the strip left free above a block that was moved down belongs to the stop under it: a tap there opens that stop) */
+.board-cal .fc-timegrid-event-harness:has(> .lock-drop) { pointer-events: none; }
+.board-cal .fc-timegrid-event-harness > .lock-drop { pointer-events: auto; }
+/* (while it is dragged, the copy that follows the pointer sits at its true time) */
+.board-cal .cal-stop.fc-event-mirror { top: 0; }
+/* (a block that was moved down a line has less room: it keeps its name and
+   drops its time, which the stop under it and the clash banner both show.
+   The day view is wide enough to keep the time on a longer block.) */
+.board-cal .cal-stop.lock-drop.cal-mid .cal-block, .board-cal .cal-stop.lock-drop-2 .cal-block { padding-top: 2px; padding-bottom: 0; align-items: start; }
+.board-cal .cal-stop.lock-drop.cal-mid .cal-block time, .board-cal .cal-stop.lock-drop-2 .cal-block time, .board-cal .cal:not(.cal-one) .cal-stop.lock-drop .cal-block time { display: none; }
+.board-cal .cal-stop.lock-drop .cal-block small, .board-cal .cal-stop.lock-drop.cal-mid .cal-block img, .board-cal .cal-stop.lock-drop-2 .cal-block img { display: none; }
+.board-cal .cal-stop.lock-drop-2 .cal-block b { display: block; white-space: nowrap; text-overflow: ellipsis; }
+/* (moved down only half a line, it starts at its own time and has room to say so) */
+.board-cal .cal:not(.cal-one) .cal-stop.lock-drop.lock-drop-half:not(.cal-short) .cal-block time { display: block; }
+.board-cal .cal-one .cal-stop.lock-drop .cal-block img { width: 32px; height: 32px; }
+.board-cal .cal-stop.lock-under-near .cal-block { padding-top: 2px; align-items: start; }
+.board-cal .cal-stop.lock-under-near .cal-block b { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.board-cal .cal-stop.lock-under-near .cal-block time, .board-cal .cal-stop.lock-under-near .cal-block small, .board-cal .cal-stop.lock-under-near .cal-block img { display: none; }
+.board-cal .cal-stop.lock-over { box-shadow: 0 0 0 2px var(--surface); }
+.board-cal .cal-stop.lock-over.lock-clash { box-shadow: inset 0 0 0 2px var(--cherry), 0 0 0 2px var(--surface); }
+.board-cal .cal-stop.lock-over.lock-block { box-shadow: inset 0 0 0 1.5px rgba(26, 26, 26, 0.3), 0 0 0 2px var(--surface); }
+.board-cal .cal-stop.lock-over.lock-block.lock-clash { box-shadow: inset 0 0 0 2px var(--cherry), 0 0 0 2px var(--surface); }
+
+/* A suggestion's block is solid, so what lies under it does not show through its words. */
+.ghost-block { background: var(--surface); }
+@container (max-width: 520px) { .cal:not(.cal-one) .ghost-block { padding: 3px 6px; } }
+
+/* The grip at the foot of a block that makes a visit longer or shorter: all
+   of it sits inside the block (the library's own rule put half of it outside,
+   where the block's rounded corners cut it off). */
+.board-cal .cal-stop .fc-event-resizer-end { height: 10px; bottom: 0; cursor: ns-resize; }
+
+/* Ideas or Calendar: where there is room for one of them (a phone, a small
+   laptop) the two are a switch, and look like one, not like two checkboxes. */
+.panes:has(input[type="radio"]) { gap: 0; width: max-content; padding: 3px; border-radius: 999px; background: var(--sunk); }
+.panes:has(input[type="radio"]) label { min-height: 38px; padding: 0 16px; color: var(--ink-2); background: none; }
+.panes:has(input[type="radio"]) label:has(input:checked) { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(26, 26, 26, 0.1); }
+.panes input[type="radio"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+/* The day and time of a stop, and how long it is, wrap together as one sentence. */
+.stop-detail-time b { font-weight: inherit; min-width: 0; }

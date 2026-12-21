@@ -1,53 +1,72 @@
 "use client";
 
-// The trip page. It loads the trip, keeps it fresh, and shows one of four
-// views: the Activity Bank (with the group chat), the chat alone on a phone,
-// swipe-to-vote, or the plan.
+// The trip page. It loads the trip, keeps it fresh, and shows one view at a
+// time: the Activity Bank (with the group chat beside it on a laptop), the
+// group chat alone on a phone, swipe-to-vote, the plan, and for the
+// organizer a People view of who has done what.
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CATEGORY_LABELS, organizerOf } from "@/lib/cards";
+import { CATEGORY_LABELS, isIdea, organizerOf } from "@/lib/cards";
+import { SHOW_DAY_EVENT, suggestionLine } from "@/lib/suggestions";
+import { formatDates } from "@/lib/trip-dates";
 import ActivityCard from "./ActivityCard";
 import Chat from "./Chat";
+import IdeaDetails from "./IdeaDetails";
 import Masonry from "./Masonry";
 import Photo from "./Photo";
-import { CalendarIcon, ChatIcon, CheckIcon, GridIcon, HeartIcon, LinkIcon } from "./Icons";
+import { CalendarIcon, ChatIcon, GridIcon, HeartIcon, LinkIcon, PeopleIcon } from "./Icons";
 import { Avatar } from "./People";
+import PeopleView from "./PeopleView";
 import TripLink from "./TripLink";
 import UpdateFromChat from "./UpdateFromChat";
 import PlanView from "./PlanView";
 import VoteDeck from "./VoteDeck";
 
 const REFRESH_EVERY_MS = 2500;
-const VIEWS = ["ideas", "chat", "vote", "plan"];
+const SEEN_EVERY_MS = 30000;   // how often this browser says "still here" (see the seen route)
+const VIEWS = ["ideas", "chat", "vote", "plan", "people"];
 
-// "2027-05-14", "2027-05-18" -> "May 14 to 18, 2027"
-function formatDates(start, end) {
-  const a = new Date(`${start}T12:00:00`);
-  const b = new Date(`${end}T12:00:00`);
-  const month = (d) => d.toLocaleDateString("en-US", { month: "short" });
-  const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
-  const first = `${month(a)} ${a.getDate()}`;
-  const last = sameMonth ? `${b.getDate()}` : `${month(b)} ${b.getDate()}`;
-  return `${first} to ${last}, ${b.getFullYear()}`;
+// The ways to sort the bank, and the "your votes" filter.
+const SORTS = [["likes", "Most liked"], ["new", "Newest"], ["name", "A to Z"]];
+const SHOWS = [["all", "All ideas"], ["todo", "Not voted yet"], ["liked", "You are into"], ["passed", "You passed"]];
+
+// A small "back" arrow, drawn like the icons in Icons.js.
+function BackIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14.5 5.5L8 12l6.5 6.5" />
+    </svg>
+  );
 }
 
 export default function TripApp({ tripId, checkoutUrl }) {
-  const [data, setData] = useState(null);       // { trip, cards, messages }
+  const [data, setData] = useState(null);       // { trip, cards, messages, activity, you } (see app/api/trips/[tripId]/route.js)
   const [missing, setMissing] = useState(false);
   const [offline, setOffline] = useState(false);
-  const [me, setMe] = useState(null);
+  const [savedName, setSavedName] = useState(null); // the name this browser remembers for the trip
+  const [asFriend, setAsFriend] = useState(false);  // the signed-in organizer chose to look as a friend (this visit only)
+  const [wide, setWide] = useState(false);          // a laptop-sized screen: the group chat sits beside the bank
   const [askName, setAskName] = useState(false);
   const [sheet, setSheet] = useState(null); // "invite" or "import", when one is open
   const [view, setView] = useState("ideas");
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState("likes");
+  const [show, setShow] = useState("all");      // which of your votes to show: all, todo, liked, passed
+  const [detail, setDetail] = useState(null);   // the id of the idea whose details are open
   const [newIds, setNewIds] = useState([]);     // cards that just arrived, shown highlighted
   const [toast, setToast] = useState("");
   const [copied, setCopied] = useState(false);
   const knownIds = useRef(null);
-  const nextBar = useRef(null); // the "what to do next" bar, which fades as the page scrolls
   const changes = useRef(0); // goes up whenever this browser sends a vote
+
+  // Who is using this browser. A signed-in organizer opening their own trip
+  // is the organizer, on any device, whatever name the browser remembered
+  // before (they may have tried the friend's view first). They can still
+  // look at the trip as a friend by picking that name: that lasts one visit.
+  const ownsTrip = Boolean(data?.you?.ownsTrip);
+  const ownerName = data ? organizerOf(data.trip) : null;
+  const me = ownsTrip && ownerName && !asFriend ? ownerName : savedName;
 
   // Load the trip, then again every few seconds so new cards and votes appear.
   const refresh = useCallback(async () => {
@@ -63,10 +82,12 @@ export default function TripApp({ tripId, checkoutUrl }) {
       if (before !== changes.current) return;
       setData(fresh);
 
-      // Notice cards that were not there a moment ago.
-      const ids = fresh.cards.map((card) => card.id);
+      // Notice ideas that were not there a moment ago. (Events, stays, flights
+      // and duplicates are added on the plan and are not announced here.)
+      const freshIdeas = fresh.cards.filter(isIdea);
+      const ids = freshIdeas.map((card) => card.id);
       if (knownIds.current) {
-        const arrived = fresh.cards.filter((card) => !knownIds.current.has(card.id));
+        const arrived = freshIdeas.filter((card) => !knownIds.current.has(card.id));
         if (arrived.length > 0) {
           setNewIds((list) => [...list, ...arrived.map((card) => card.id)]);
           const who = arrived[0].suggested_by || "Someone";
@@ -97,7 +118,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
     const saved = localStorage.getItem(`plan-it:${tripId}:me`);
     const fromLink = window.location.hash.slice(1);
     /* eslint-disable react-hooks/set-state-in-effect */
-    if (saved) setMe(saved);
+    if (saved) setSavedName(saved);
     else setAskName(true);
     if (VIEWS.includes(fromLink)) setView(fromLink);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -111,26 +132,90 @@ export default function TripApp({ tripId, checkoutUrl }) {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [tripId]);
 
-  // On a phone the "what to do next" bar fades and lifts away over the first
-  // stretch of scrolling. On a laptop it stays put under the top bar (see the
-  // CSS), so the page, the bar and the side panel never scroll at different speeds.
+  // The signed-in organizer is never asked "Who are you?" on their own trip,
+  // and this browser remembers them as the organizer from now on.
   useEffect(() => {
-    const fade = () => {
-      const gone = Math.min(1, window.scrollY / 56);
-      if (!nextBar.current) return;
-      nextBar.current.style.opacity = 1 - gone;
-      nextBar.current.style.transform = `translateY(${gone * -8}px)`;
-      nextBar.current.style.pointerEvents = gone > 0.6 ? "none" : "";
+    if (!ownsTrip || !ownerName || asFriend) return;
+    localStorage.setItem(`plan-it:${tripId}:me`, ownerName);
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setSavedName(ownerName);
+    setAskName(false);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [ownsTrip, ownerName, asFriend, tripId]);
+
+  // Is this a laptop-sized screen? There the group chat sits beside the bank
+  // and there is no "Add" tab, so the chat view is shown as the Ideas tab.
+  useEffect(() => {
+    const laptop = window.matchMedia("(min-width: 900px)");
+    const check = () => setWide(laptop.matches);
+    check();
+    laptop.addEventListener("change", check);
+    return () => laptop.removeEventListener("change", check);
+  }, []);
+
+  // Tell the trip this member is here, and what they are looking at: the plan
+  // (on the Plan tab) or the group chat (the chat tab on a phone, or beside
+  // the bank on a laptop). The organizer's People view and the chat's
+  // "Seen by" lines are built from this. It is sent when a name is picked,
+  // when the view changes, when a new message or plan change arrives, and
+  // every half minute while the page is open.
+  const lastMessageId = data?.messages.length ? data.messages[data.messages.length - 1].id : null;
+  const planMark = data?.trip.last_change?.id || data?.trip.planned_at || null;
+  const isMember = Boolean(me && data?.trip.members.includes(me));
+  // The organizer looking as a friend is not that friend being here.
+  const lookingAsFriend = ownsTrip && asFriend;
+  useEffect(() => {
+    if (!isMember || lookingAsFriend) return;
+    const tell = () => {
+      if (document.hidden) return;
+      const wide = window.matchMedia("(min-width: 900px)").matches;
+      const chatOnScreen = view === "chat" || (wide && view === "ideas");
+      fetch(`/api/trips/${tripId}/seen`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ member: me, plan: view === "plan", chat: chatOnScreen }),
+      }).catch(() => {}); // the next one will get through
     };
-    fade();
-    window.addEventListener("scroll", fade, { passive: true });
-    return () => window.removeEventListener("scroll", fade);
-  });
+    tell();
+    const timer = setInterval(tell, SEEN_EVERY_MS);
+    document.addEventListener("visibilitychange", tell);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tell);
+    };
+  }, [tripId, me, isMember, lookingAsFriend, view, lastMessageId, planMark]);
+
+  // On a phone the on-screen keyboard covers the bottom of the page. This
+  // keeps "--phone-vh" equal to the height that can really be seen, so the
+  // chat ends exactly above the keyboard and the message box is never
+  // covered (see "phone layout" in app/styles/people.css).
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const fit = () => {
+      document.documentElement.style.setProperty("--phone-vh", `${Math.round(viewport.height)}px`);
+      // With the keyboard up, keep the top of the page (and so the chat) in view.
+      if (viewport.height < window.innerHeight - 120 && document.querySelector(".view-chat")) window.scrollTo(0, 0);
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      document.documentElement.style.removeProperty("--phone-vh");
+    };
+  }, []);
 
   function chooseName(name) {
-    localStorage.setItem(`plan-it:${tripId}:me`, name);
-    setMe(name);
     setAskName(false);
+    if (ownsTrip) {
+      // The signed-in organizer looking at the trip as a friend. It is not
+      // saved, so the next visit starts as the organizer again.
+      setAsFriend(name !== ownerName);
+      setSavedName(name);
+      return;
+    }
+    localStorage.setItem(`plan-it:${tripId}:me`, name);
+    setSavedName(name);
     // A friend opening the trip for the first time is told what to do here.
     if (name !== organizerOf(data.trip) && !localStorage.getItem(`plan-it:${tripId}:welcomed`)) setSheet("welcome");
   }
@@ -141,8 +226,13 @@ export default function TripApp({ tripId, checkoutUrl }) {
   }
 
   function go(nextView) {
+    // A different tab starts at its top, not wherever the last one was scrolled to.
+    if (nextView !== view) window.scrollTo(0, 0);
     setView(nextView);
     window.history.replaceState(null, "", `#${nextView}`);
+    // On a laptop the chat is already on screen, so "Add an idea" puts the
+    // cursor in its message box.
+    if (nextView === "chat" && wide) document.querySelector(".composer textarea")?.focus();
   }
 
   // liked: true = like, false = skip, null = take the vote back.
@@ -174,12 +264,13 @@ export default function TripApp({ tripId, checkoutUrl }) {
     changes.current += 1;
   }
 
-  function openCard(cardId) {
-    setCategory("all");
-    go("ideas");
-    setNewIds((list) => [...list, cardId]);
-    setTimeout(() => document.getElementById(`card-${cardId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
-    setTimeout(() => setNewIds((list) => list.filter((id) => id !== cardId)), 3000);
+  // Jumps to the plan and asks it to show the day a suggestion is about
+  // (PlanView listens for this event and brings the ghost block into view).
+  function showSuggestion(line) {
+    go("plan");
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent(SHOW_DAY_EVENT, { detail: { dayIndex: line.dayIndex, suggestionId: line.id } }));
+    }, 80);
   }
 
   async function copyInvite() {
@@ -207,13 +298,23 @@ export default function TripApp({ tripId, checkoutUrl }) {
     );
   }
 
-  const { trip, cards, messages } = data;
+  const { trip, messages, activity = {} } = data;
+  // `allCards` is everything on the trip and goes to the plan. `cards` is
+  // only the ideas: what the Activity Bank, the vote deck and the counts on
+  // this page are about. Custom events, stays, flights and duplicates of a
+  // stop live on the plan alone, so they are left out of `cards`.
+  const allCards = data.cards;
+  const cards = allCards.filter(isIdea);
   const categories = [...new Set(cards.map((card) => card.category))];
+  // The grid always holds every idea, voted on or not, including the three
+  // in "Most wanted". The filters and the sorting work over all of them.
+  const myVote = (card) => (card.likes.includes(me) ? "liked" : card.skips.includes(me) ? "passed" : "todo");
   const visible = cards
     .filter((card) => category === "all" || card.category === category)
+    .filter((card) => show === "all" || myVote(card) === show)
     .sort((a, b) =>
-      sort === "likes"
-        ? b.likes.length - a.likes.length || a.name.localeCompare(b.name)
+      sort === "likes" ? b.likes.length - a.likes.length || a.name.localeCompare(b.name)
+        : sort === "name" ? a.name.localeCompare(b.name)
         : new Date(b.created_at) - new Date(a.created_at)
     );
   // The three ideas the group likes most, shown above the grid.
@@ -221,59 +322,103 @@ export default function TripApp({ tripId, checkoutUrl }) {
     .filter((card) => card.likes.length > 0)
     .sort((a, b) => b.likes.length - a.likes.length || a.name.localeCompare(b.name))
     .slice(0, 3);
-  // Those three are not shown a second time in the grid below.
   const showWanted = mostWanted.length === 3;
-  const inGrid = showWanted ? visible.filter((card) => !mostWanted.includes(card)) : visible;
+  const detailCard = detail ? cards.find((card) => card.id === detail) : null;
   const toVote = me ? cards.filter((card) => !card.likes.includes(me) && !card.skips.includes(me)).length : 0;
 
   // Two roles. The organizer runs the trip: imports the chat, invites friends,
   // makes and changes the plan. Everyone else adds ideas, votes and looks.
   const organizer = organizerOf(trip);
   const isOrganizer = me === organizer;
+  // Only the organizer has the People view. Anyone else who follows a
+  // "#people" link sees the bank.
+  // On a laptop a "#chat" link shows the bank with the chat beside it, and
+  // Ideas is the current tab.
+  let shownView = view === "people" && !isOrganizer ? "ideas" : view;
+  if (wide && shownView === "chat") shownView = "ideas";
+  // Not asked "Who are you?" when the signed-in owner is about to be set (above).
+  const askingName = askName && !(ownsTrip && !asFriend && savedName !== ownerName);
 
-  // One line that says what this person should do next: { text, label, view }.
+  // One line that says what this person should do next: { text, short, label, view }.
+  // `short` is the same thing in fewer words: a phone has room for one line.
   const voted = trip.members.filter((name) => cards.some((card) => card.likes.includes(name) || card.skips.includes(name))).length;
+  // A suggested change comes first and is spelled out: who suggested what,
+  // and tapping it jumps to that day on the calendar.
+  const suggestion = suggestionLine(trip, me, organizer);
   let next = null;
-  if (me && cards.length === 0) {
-    next = { text: isOrganizer ? "Start by adding ideas, or import your group chat." : "No ideas yet. Add the first one.", label: "Add an idea", view: "chat" };
-  } else if (me && isOrganizer && (trip.suggestions || []).length > 0) {
-    const count = trip.suggestions.length;
-    next = { text: `${count} suggested ${count === 1 ? "change" : "changes"} from the group to look at.`, label: "Open the plan", view: "plan" };
+  if (ownsTrip && asFriend) {
+    // The signed-in organizer is looking as a friend: say so, with the way back.
+    next = { text: `You are looking at this trip as ${me}.`, short: `Looking as ${me}.`, label: `Back to ${organizer}`, back: true };
+  } else if (me && cards.length === 0) {
+    next = isOrganizer
+      ? { text: "Start by adding ideas, or import your group chat.", short: "Add ideas or import your chat.", label: "Add an idea", view: "chat" }
+      : { text: "No ideas yet. Add the first one.", label: "Add an idea", view: "chat" };
+  } else if (suggestion) {
+    const more = suggestion.count > 1 ? ` (${suggestion.count} waiting)` : "";
+    // The button already says "See it", so the phone's one line leaves that sentence out.
+    next = { text: `${suggestion.text}${more}`, short: `${suggestion.text.replace(/\s*See it on the calendar\.$/, "")}${more}`, label: "See it", suggestion };
   } else if (me && toVote > 0) {
-    next = { text: `You have ${toVote} ${toVote === 1 ? "idea" : "ideas"} left to vote on.`, label: "Vote", view: "vote" };
+    next = { text: `You have ${toVote} ${toVote === 1 ? "idea" : "ideas"} left to vote on.`, short: `${toVote} ${toVote === 1 ? "idea" : "ideas"} left to vote on.`, label: "Vote", view: "vote" };
   } else if (me && !trip.planned_at) {
     next = isOrganizer
-      ? { text: `${voted} of ${trip.members.length} have voted. You can make the plan now.`, label: "Make the plan", view: "plan" }
-      : { text: `You have voted on everything. ${organizer} makes the plan next.`, label: null, view: null };
+      ? { text: `${voted} of ${trip.members.length} have voted. You can make the plan now.`, short: `${voted} of ${trip.members.length} have voted.`, label: "Make the plan", view: "plan" }
+      : { text: `You have voted on everything. ${organizer} makes the plan next.`, short: `All voted. ${organizer} makes the plan next.`, label: null, view: null };
   } else if (me) {
     next = isOrganizer
-      ? { text: "The plan is made. Adjust it, then share it with the group.", label: "Open the plan", view: "plan" }
+      ? { text: "The plan is made. Adjust it, then share it with the group.", short: "The plan is made.", label: "Open the plan", view: "plan" }
       : { text: `${organizer} made the plan.`, label: "See the plan", view: "plan" };
   }
 
+  // What tapping the next-step line (or its button) does.
+  const doNext = !next ? null
+    : next.back ? () => chooseName(organizer)
+    : next.suggestion ? () => showSuggestion(next.suggestion)
+    : next.view && next.view !== shownView ? () => go(next.view)
+    : null;
+
+  // The words of the line: all of them on a laptop, the short form on a phone.
+  const nextWords = next && (
+    <>
+      <span className="phone-next-full">{next.text}</span>
+      <span className="phone-next-short">{next.short || next.text}</span>
+    </>
+  );
+
   return (
-    <div className={`trip view-${view}${next ? " has-next" : ""}`}>
+    <div className={`trip view-${shownView}${next ? " has-next" : ""}`}>
       <header className="top">
-        <Link href="/" className="wordmark" aria-label="PLAN-IT home"><img src="/logo.png" alt="" width="32" height="32" /><span>plan-it</span></Link>
+        <Link href={data.you?.account ? "/trips" : "/"} className="wordmark" aria-label={data.you?.account ? "Your trips" : "PLAN-IT home"}><img src="/logo.png" alt="" width="32" height="32" /><span>plan-it</span></Link>
+        {/* On a phone there is no room for the wordmark, so a signed-in organizer
+            gets a small arrow back to "Your trips" instead. */}
+        {data.you?.account && (
+          <Link href="/trips" className="phone-back" aria-label="Back to your trips"><BackIcon /></Link>
+        )}
         <div className="top-trip">
           <strong>{trip.name}</strong>
           <span>{trip.destination}, {formatDates(trip.start_date, trip.end_date)}</span>
         </div>
+        {/* On a phone these tabs sit in the top band, under the trip's name, so
+            nothing floats over the bottom of the screen (see people.css). */}
         <nav className="tabs" aria-label="Trip views">
-          <button className={view === "chat" ? "tab tab-chat on" : "tab tab-chat"} onClick={() => go("chat")}>
+          <button className={shownView === "chat" ? "tab tab-chat on" : "tab tab-chat"} onClick={() => go("chat")} aria-current={shownView === "chat" ? "page" : undefined}>
             <ChatIcon size={20} /><span>Add</span>
           </button>
-          <button className={view === "ideas" ? "tab on" : "tab"} onClick={() => go("ideas")}>
+          <button className={shownView === "ideas" ? "tab on" : "tab"} onClick={() => go("ideas")} aria-current={shownView === "ideas" ? "page" : undefined}>
             <GridIcon size={20} /><span>Ideas</span>
           </button>
-          <button className={view === "vote" ? "tab on" : "tab"} onClick={() => go("vote")}>
+          <button className={shownView === "vote" ? "tab on" : "tab"} onClick={() => go("vote")} aria-current={shownView === "vote" ? "page" : undefined}>
             <HeartIcon size={20} /><span>Vote</span>
             {toVote > 0 && <b className="badge">{toVote}</b>}
           </button>
-          <button className={view === "plan" ? "tab on" : "tab"} onClick={() => go("plan")}>
-            {isOrganizer && (trip.suggestions || []).length > 0 && <b className="badge" title="Suggestions waiting for you">{trip.suggestions.length}</b>}
+          <button className={shownView === "plan" ? "tab on" : "tab"} onClick={() => go("plan")} aria-current={shownView === "plan" ? "page" : undefined}>
             <CalendarIcon size={20} /><span>Plan</span>
+            {isOrganizer && (trip.suggestions || []).length > 0 && <b className="badge" title="Suggestions waiting for you">{trip.suggestions.length}</b>}
           </button>
+          {isOrganizer && (
+            <button className={shownView === "people" ? "tab on" : "tab"} onClick={() => go("people")} aria-current={shownView === "people" ? "page" : undefined}>
+              <PeopleIcon size={20} /><span>People</span>
+            </button>
+          )}
         </nav>
         <div className="top-people">
           {isOrganizer && (
@@ -290,11 +435,15 @@ export default function TripApp({ tripId, checkoutUrl }) {
 
       {offline && <p className="offline" role="status">Reconnecting. Your trip will catch up in a moment.</p>}
 
+      {/* One line that says what to do next. On a laptop it is a bar under the
+          top band; on a phone it is one slim line of text above the page. */}
       {next && (
-        <div className="next" role="status" ref={nextBar}>
+        <div className="next" role="status">
           <span className="next-role">{isOrganizer ? "You are the organizer" : `${organizer} is the organizer`}</span>
-          <span className="next-text">{next.text}</span>
-          {next.label && next.view !== view && <button className="btn-quiet" onClick={() => go(next.view)}>{next.label}</button>}
+          {doNext
+            ? <button className="next-text next-go" onClick={doNext} title={next.text}>{nextWords}</button>
+            : <span className="next-text" title={next.text}>{nextWords}</span>}
+          {next.label && doNext && <button className="btn-quiet" onClick={doNext}>{next.label}</button>}
         </div>
       )}
 
@@ -319,12 +468,14 @@ export default function TripApp({ tripId, checkoutUrl }) {
               <h2 className="eyebrow">Most wanted</h2>
               <div className="wanted-row">
                 {mostWanted.map((card) => (
-                  <article key={card.id} className="wanted-item" id={`card-${card.id}`}>
+                  <article key={card.id} className="wanted-item">
                     <Photo card={card} />
                     <div className="wanted-text">
                       <strong>{card.name}</strong>
                       <span>{card.area}</span>
                     </div>
+                    {/* The whole picture opens the details; the heart on top of it still likes. */}
+                    <button className="wanted-open" onClick={() => setDetail(card.id)} aria-label={`${card.name}. Open the details`} />
                     <button
                       className={card.likes.includes(me) ? "like like-on" : "like"}
                       onClick={() => vote(card, card.likes.includes(me) ? null : true)}
@@ -343,20 +494,27 @@ export default function TripApp({ tripId, checkoutUrl }) {
           {cards.length > 0 && (
             <div className="filters">
               <div className="chips" role="group" aria-label="Filter by type">
-                <button className={category === "all" ? "chip on" : "chip"} onClick={() => setCategory("all")}>All</button>
+                <button className={category === "all" ? "chip on" : "chip"} aria-pressed={category === "all"} onClick={() => setCategory("all")}>All</button>
                 {categories.map((key) => (
-                  <button key={key} className={category === key ? "chip on" : "chip"} onClick={() => setCategory(key)}>
+                  <button key={key} className={category === key ? "chip on" : "chip"} aria-pressed={category === key} onClick={() => setCategory(key)}>
                     {CATEGORY_LABELS[key]}
                   </button>
                 ))}
               </div>
-              <label className="sort">
-                Sort by
-                <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="likes">Most liked</option>
-                  <option value="new">Newest</option>
-                </select>
-              </label>
+              <div className="bank-tools">
+                <label className="sort">
+                  Show
+                  <select value={show} onChange={(e) => setShow(e.target.value)}>
+                    {SHOWS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="sort">
+                  Sort by
+                  <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                    {SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+              </div>
             </div>
           )}
 
@@ -367,18 +525,29 @@ export default function TripApp({ tripId, checkoutUrl }) {
               <button className="btn show-phone" onClick={() => go("chat")}>Add an idea</button>
               <button className="btn-quiet" onClick={copyInvite}><LinkIcon size={18} /> {copied ? "Copied" : "Copy the trip link"}</button>
             </div>
+          ) : visible.length === 0 ? (
+            <div className="bank-none">
+              <p>No ideas match these filters.</p>
+              <button className="btn-quiet" onClick={() => { setCategory("all"); setShow("all"); }}>Show all {cards.length} ideas</button>
+            </div>
           ) : (
-            <Masonry>
-              {inGrid.map((card) => (
-                <ActivityCard key={card.id} card={card} members={trip.members} me={me}
-                  isNew={newIds.includes(card.id)} onToggleLike={(c) => vote(c, c.likes.includes(me) ? null : true)} />
-              ))}
-            </Masonry>
+            <>
+              <p className="bank-count" role="status">
+                {visible.length === cards.length ? `All ${cards.length} ideas` : `${visible.length} of ${cards.length} ideas`}
+              </p>
+              <Masonry>
+                {visible.map((card) => (
+                  <ActivityCard key={card.id} card={card} members={trip.members} me={me}
+                    isNew={newIds.includes(card.id)} onOpen={(c) => setDetail(c.id)}
+                    onToggleLike={(c) => vote(c, c.likes.includes(me) ? null : true)} />
+                ))}
+              </Masonry>
+            </>
           )}
         </main>
 
         <aside className="side">
-          <Chat trip={trip} cards={cards} messages={messages} me={me} open={view === "chat"} onSent={refresh} onOpenCard={openCard} onImport={isOrganizer ? () => setSheet("import") : undefined} />
+          <Chat trip={trip} cards={cards} messages={messages} activity={activity} me={me} open={shownView === "chat"} onSent={refresh} onOpenCard={setDetail} onImport={isOrganizer ? () => setSheet("import") : undefined} />
         </aside>
 
         <main className="voting">
@@ -386,11 +555,19 @@ export default function TripApp({ tripId, checkoutUrl }) {
         </main>
 
         <main className="planning">
-          <PlanView trip={trip} cards={cards} me={me} checkoutUrl={checkoutUrl} onChanged={refresh} onOpenVote={() => go("vote")} />
+          <PlanView trip={trip} cards={allCards} messages={messages} activity={activity} me={me} checkoutUrl={checkoutUrl} onChanged={refresh} onOpenVote={() => go("vote")} />
         </main>
+
+        {isOrganizer && (
+          <main className="people">
+            <PeopleView trip={trip} ideas={cards} allCards={allCards} messages={messages} activity={activity} me={me} you={data.you} onClaimed={refresh} onOpenIdea={setDetail} />
+          </main>
+        )}
       </div>
 
       {toast && <div className="toast" role="status">{toast}</div>}
+
+      {detailCard && <IdeaDetails trip={trip} card={detailCard} me={me} onVote={vote} onClose={() => setDetail(null)} />}
 
       {sheet === "invite" && (
         <div className="sheet-back" onClick={(e) => e.target === e.currentTarget && setSheet(null)}>
@@ -421,11 +598,11 @@ export default function TripApp({ tripId, checkoutUrl }) {
 
       {sheet === "import" && <UpdateFromChat tripId={tripId} onClose={() => { setSheet(null); refresh(); }} />}
 
-      {askName && (
+      {askingName && (
         <div className="sheet-back">
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="who-title">
             <h2 id="who-title">Who are you?</h2>
-            <p>Pick your name so the group knows whose ideas and votes are whose.</p>
+            <p>Pick your name so the group knows whose ideas and votes are whose. No account needed.</p>
             <div className="who">
               {trip.members.map((name) => (
                 <button key={name} className={name === me ? "who-btn on" : "who-btn"} onClick={() => chooseName(name)}>

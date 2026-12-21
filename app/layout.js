@@ -1,5 +1,10 @@
 import { DM_Sans, League_Spartan, Zilla_Slab } from "next/font/google";
 import "./globals.css";
+// One stylesheet per area of the app, loaded after the shared one above.
+import "./styles/plan.css";    // the plan: calendar, stop details, travel chips, custom events
+import "./styles/people.css";  // sign in, "Your trips", the People view, the group chat, phone layout
+import "./styles/export.css";  // the Export menu, PDF and video
+import "./styles/privacy.css"; // the privacy page and the links to it
 
 // The brand's three typefaces: League Spartan for the logo and big headings,
 // DM Sans for everything else, Zilla Slab for the tagline and small labels.

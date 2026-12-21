@@ -134,5 +134,41 @@
   "Kamakura day trip": {
     "url": "https://upload.wikimedia.org/wikipedia/commons/1/13/Buddha_in_Kamakura.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
     "page": "https://commons.wikimedia.org/wiki/File:Buddha_in_Kamakura.jpg"
+  },
+  "Tram 28": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Tram_of_line_28E_on_Rua_Augusto_Rosa_in_Lisbon%2C_20250603_2011_9033.jpg/960px-Tram_of_line_28E_on_Rua_Augusto_Rosa_in_Lisbon%2C_20250603_2011_9033.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Tram_of_line_28E_on_Rua_Augusto_Rosa_in_Lisbon,_20250603_2011_9033.jpg"
+  },
+  "Miradouro da Senhora do Monte": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Lisbon._Miradouro_de_Nossa_Senhora_do_Monte._View_of_Lisbon_on_a_rainy_day._%2827072600677%29.jpg/960px-Lisbon._Miradouro_de_Nossa_Senhora_do_Monte._View_of_Lisbon_on_a_rainy_day._%2827072600677%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Lisbon._Miradouro_de_Nossa_Senhora_do_Monte._View_of_Lisbon_on_a_rainy_day._(27072600677).jpg"
+  },
+  "Castelo de Sao Jorge": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Castelo_de_Sao_Jorge_-_Lisbon_-_01.jpg/960px-Castelo_de_Sao_Jorge_-_Lisbon_-_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Castelo_de_Sao_Jorge_-_Lisbon_-_01.jpg"
+  },
+  "Sintra day trip": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Sintra%2C_Pra%C3%A7a_da_Rep%C3%BAblica_%2808%29.jpg/960px-Sintra%2C_Pra%C3%A7a_da_Rep%C3%BAblica_%2808%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Sintra,_Pra%C3%A7a_da_Rep%C3%BAblica_(08).jpg"
+  },
+  "Jerónimos Monastery": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Cloister_of_the_Jer%C3%B3nimos_Monastery_in_Bel%C3%A9m%2C_Lisbon%2C_20250604_1316_9216.jpg/960px-Cloister_of_the_Jer%C3%B3nimos_Monastery_in_Bel%C3%A9m%2C_Lisbon%2C_20250604_1316_9216.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Cloister_of_the_Jer%C3%B3nimos_Monastery_in_Bel%C3%A9m,_Lisbon,_20250604_1316_9216.jpg"
+  },
+  "Time Out Market Lisboa": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Time_Out_Market_Lisboa_%2835733604313%29.jpg/960px-Time_Out_Market_Lisboa_%2835733604313%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Time_Out_Market_Lisboa_(35733604313).jpg"
+  },
+  "LX Factory": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/LX_Factory_Lisbon_%2844353483285%29.jpg/960px-LX_Factory_Lisbon_%2844353483285%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:LX_Factory_Lisbon_(44353483285).jpg"
+  },
+  "Pastéis de Belém": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Lisbon._Past%C3%A9is_de_Bel%C3%A9m._%2841223933104%29.jpg/960px-Lisbon._Past%C3%A9is_de_Bel%C3%A9m._%2841223933104%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Lisbon._Past%C3%A9is_de_Bel%C3%A9m._(41223933104).jpg"
+  },
+  "Pink Street": {
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Lisbon_Pink_Street_Rua_Cor_de_Rosa_or_Rua_Nova_de_Carvalho%2C_former_red_light_disctrict_%2850654507622%29.jpg/960px-Lisbon_Pink_Street_Rua_Cor_de_Rosa_or_Rua_Nova_de_Carvalho%2C_former_red_light_disctrict_%2850654507622%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "page": "https://commons.wikimedia.org/wiki/File:Lisbon_Pink_Street_Rua_Cor_de_Rosa_or_Rua_Nova_de_Carvalho,_former_red_light_disctrict_(50654507622).jpg"
   }
 }

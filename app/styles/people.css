@@ -1,0 +1,362 @@
+/* People: sign in and "Your trips", the organizer's People view, the group
+   chat and its read receipts, the Activity Bank, and the phone layout of the
+   trip page (tab bar and message box).
+   Follow DESIGN.md. Colours and spacing come from the variables at the top
+   of app/globals.css. This file loads after globals.css, so a rule here
+   wins over one there with the same selector. */
+
+/* ---------- home page: account links, and a phone fix ---------- */
+
+/* The pitch and the form may never be wider than the phone's screen. */
+.home-main > * { min-width: 0; }
+@media (max-width: 520px) { .tagline { white-space: normal; } }
+
+.auth-links { display: flex; align-items: center; gap: 8px; }
+.auth-text-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 999px; font-weight: 600; font-size: 14px; color: #fff; text-decoration: none; }
+.home-top .auth-main-link { background: #fff; color: var(--forest); box-shadow: none; }
+.auth-demo { display: none; }
+.auth-demo-phone { margin-top: 28px; }
+.auth-demo-phone .btn-quiet { width: 100%; background: rgba(255, 255, 255, 0.12); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
+@media (hover: hover) and (pointer: fine) {
+  .auth-text-link:hover { background: rgba(255, 255, 255, 0.12); }
+}
+@media (min-width: 700px) {
+  .auth-demo { display: inline-flex; }
+  .auth-demo-phone { display: none; }
+}
+
+/* ---------- sign in / create account ---------- */
+
+.auth-main { display: grid; justify-items: center; padding-top: 16px; }
+.auth-card {
+  width: 100%; max-width: 440px; display: grid; gap: 16px;
+  background: var(--surface); color: var(--ink); border-radius: 24px; padding: 28px 20px 16px;
+  box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.55);
+}
+.auth-card :focus-visible { outline-color: var(--dusk); }
+.auth-lead { color: var(--ink-2); margin-top: -10px; }
+.auth-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: var(--sunk); }
+.auth-switch button { height: 40px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--ink-2); }
+.auth-switch button.on { background: var(--surface); color: var(--ink); box-shadow: var(--e1); }
+.auth-google { gap: 10px; }
+.auth-or { display: flex; align-items: center; gap: 12px; font-size: 13px; line-height: 16px; color: var(--ink-3); }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
+.auth-note { font-size: 14px; line-height: 20px; color: var(--ink-2); padding-top: 12px; border-top: 1px solid var(--hairline); }
+.auth-back { justify-self: center; display: inline-flex; align-items: center; text-decoration: none; }
+@media (min-width: 900px) {
+  .auth-main { padding-top: 40px; }
+  .auth-card { padding: 36px 32px 20px; }
+}
+
+/* ---------- "Your trips" ---------- */
+
+.trips { min-height: 100dvh; }
+.trips-top {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  height: var(--top-height); padding: 0 var(--gutter);
+  background: var(--forest); color: #fff;
+}
+.trips-top .wordmark { color: #fff; }
+.trips-top .wordmark img { width: 40px; height: 40px; margin: -4px -2px -4px -6px; }
+.trips-top :focus-visible { outline-color: #fff; }
+.trips-account { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.trips-who { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trips-top .btn-quiet { height: 40px; padding: 0 16px; font-size: 14px; background: rgba(255, 255, 255, 0.12); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
+
+.trips-main { max-width: 1120px; margin: 0 auto; padding: 24px var(--gutter) 56px; }
+.trips-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.trips-head p { color: var(--ink-2); margin-top: 4px; font-size: 14px; line-height: 20px; }
+.trips-head .btn { flex: none; }
+
+.trips-list { display: grid; gap: 16px; margin-top: 24px; }
+.trips-card {
+  display: flex; flex-direction: column; height: 100%;
+  padding: 8px 8px 16px; border-radius: 20px; background: var(--surface); box-shadow: var(--e1);
+  text-decoration: none; transition: transform 140ms var(--ease-out);
+}
+.trips-card:active { transform: scale(0.99); }
+.trips-photo { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--sunk); display: grid; place-items: center; }
+.trips-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.trips-photo span { font-family: var(--display); font-size: 64px; line-height: 1; color: var(--ink-3); }
+.trips-status {
+  position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px);
+  display: inline-flex; align-items: center; min-height: 28px; padding: 4px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94); color: var(--ink); font-weight: 600; font-size: 13px; line-height: 16px;
+}
+.trips-status-waiting { background: var(--tint-marigold); }
+.trips-body { display: flex; flex-direction: column; flex: 1; padding: 14px 8px 0; }
+.trips-body h2 { font-family: var(--display); font-weight: 700; font-size: 24px; line-height: 28px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.trips-where { font-size: 14px; line-height: 20px; color: var(--ink-2); margin-top: 2px; }
+.trips-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 16px 0 0; }
+.trips-stats { align-items: start; }
+.trips-stats div { display: flex; flex-direction: column; gap: 2px; }
+.trips-stats dd { order: -1; }   /* the number first, its label under it */
+.trips-stats dt { font-size: 12px; line-height: 14px; color: var(--ink-3); }
+.trips-stats dd { margin: 0; font-weight: 600; font-size: 20px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.trips-stats small { font-weight: 400; font-size: 13px; color: var(--ink-3); }
+.trips-votes { display: grid; gap: 6px; margin-top: 16px; font-size: 13px; line-height: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.trips-bar { display: block; height: 6px; border-radius: 3px; background: var(--tint-petal); overflow: hidden; }
+.trips-bar i { display: block; height: 100%; background: var(--clover); border-radius: 3px 0 0 3px; }
+.trips-enjoyed { margin-top: 10px; font-size: 13px; line-height: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.trips-enjoyed b { font-weight: 600; color: var(--ink); }
+.trips-open { margin-top: auto; padding-top: 16px; font-weight: 600; font-size: 14px; line-height: 20px; color: var(--forest); }
+
+.trips-empty { max-width: 460px; margin: 56px auto 0; text-align: center; display: grid; gap: 12px; justify-items: center; }
+.trips-empty p { color: var(--ink-2); }
+
+.trips-new { max-width: 560px; }
+.trips-new-lead { color: var(--ink-2); margin: 4px 0 20px; }
+.trips-new .home-form { box-shadow: var(--e1); }
+
+@media (hover: hover) and (pointer: fine) {
+  .trips-card:hover { box-shadow: var(--e2), inset 0 0 0 1px var(--hairline); }
+  .trips-top .btn-quiet:hover { background: rgba(255, 255, 255, 0.2); }
+}
+@media (min-width: 700px) {
+  .trips-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  .trips-main { padding-top: 40px; }
+  .trips-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
+}
+.auth-text-link, .home-top .auth-main-link { white-space: nowrap; }
+@media (max-width: 699px) {
+  .auth-links { gap: 2px; }
+  .home-top .auth-main-link { padding: 0 14px; }
+}
+
+/* ---------- phone layout: tabs at the top, message box at the bottom ----------
+   On a phone the four tabs (and People, for the organizer) sit inside the
+   Forest band at the top, under the trip's name. Nothing floats over the
+   bottom of the screen any more, so the group chat's message box is pinned
+   there and is never covered.
+   --top-height is the whole band (name row + tab row) and --nav-height is 0,
+   so everything that sticks under the band or pads the bottom stays right. */
+@media (max-width: 899px) {
+  :root { --top-height: 106px; --nav-height: 0px; }
+
+  .top { flex-wrap: wrap; align-content: flex-start; gap: 0 12px; }
+  .top-trip, .top-people { height: 54px; align-content: center; }
+  .top .tabs {
+    position: static; order: 5; flex: 0 0 100%;
+    display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    height: 44px; padding: 3px; margin: 0;
+    background: rgba(255, 255, 255, 0.1); -webkit-backdrop-filter: none; backdrop-filter: none;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+  .top .tab { flex-direction: row; gap: 5px; font-size: 14px; line-height: 18px; color: rgba(255, 255, 255, 0.86); }
+  .top .tab svg { display: none; }   /* words alone: five tabs fit a small phone */
+  .top .tab.on { background: #fff; color: var(--forest); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+  .top .badge { position: static; min-width: 18px; }
+
+  /* The next-step line: one slim line of text, on the pages that scroll.
+     The chat and the vote card fill the screen, so it is left out there. */
+  .next { flex-wrap: nowrap; gap: 8px; min-height: 36px; padding: 4px var(--gutter); font-size: 13px; line-height: 18px; }
+  .next .next-role { display: none; }
+  /* Always one line. The phone gets the short form of the words (TripApp
+     writes both), and a very long name is cut with "..." rather than wrapped. */
+  .next .next-text { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phone-next-full { display: none; }
+  .phone-next-short { display: inline; }
+  .next .btn-quiet { flex: none; height: 28px; min-height: 28px; padding: 0 12px; font-size: 13px; background: var(--forest); color: #fff; box-shadow: none; }
+  .view-chat .next, .view-vote .next { display: none; }
+
+  /* The chat fills what is left of the screen, down to the bottom edge (or
+     to the top of the on-screen keyboard: TripApp keeps --phone-vh right). */
+  .view-chat .side { height: calc(var(--phone-vh, 100dvh) - var(--top-height)); padding-bottom: env(safe-area-inset-bottom); }
+  .view-chat .composer { padding-bottom: 10px; }
+  .view-chat .toast { bottom: calc(env(safe-area-inset-bottom) + 84px); }
+}
+.next-go { text-align: left; font: inherit; font-weight: 600; color: inherit; }
+@media (min-width: 900px) { .phone-next-short { display: none; } }   /* the short words are for phones (above) */
+
+/* The arrow back to "Your trips" in a trip's top band, on phones only: a
+   laptop has the wordmark for that. */
+.phone-back {
+  position: relative; flex: none; display: grid; place-items: center;
+  width: 36px; height: 36px; margin: 0 -8px 0 -10px; border-radius: 50%; color: #fff;
+}
+.phone-back::after { content: ""; position: absolute; inset: -4px; }   /* a 44px target */
+.phone-back:active { background: rgba(255, 255, 255, 0.14); }
+@media (min-width: 900px) { .phone-back { display: none; } }
+@media (min-width: 900px) {
+  .has-next .next > .next-go { flex: 1 1 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .view-people .stage { grid-template-columns: minmax(0, 1fr); }
+  .view-people .side { display: none; }
+}
+@media (hover: hover) and (pointer: fine) { .next-go:hover { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* ---------- Activity Bank: every idea, your vote, tap for details ---------- */
+
+.filters { flex-wrap: wrap; }
+.filters .chips { flex: 1 1 100%; }
+.bank-tools { display: flex; gap: 12px; flex: 1 1 100%; }
+.bank-tools .sort { display: flex; }
+.bank-tools .sort select { height: 32px; max-width: 150px; }
+.bank-count { margin-top: 16px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.bank-count + .grid { margin-top: 8px; }
+.bank-none { margin: 40px auto 0; max-width: 360px; text-align: center; display: grid; gap: 12px; justify-items: center; color: var(--ink-2); }
+@media (min-width: 900px) {
+  .filters .chips { flex: 1 1 auto; }
+  .bank-tools { flex: none; }
+}
+
+.card-tap { cursor: pointer; }
+.card-open { font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; border-radius: 6px; }
+.card-vote { display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-3); }
+.card-vote-yes { color: var(--clover); }
+.card-vote-no { color: var(--cherry); }
+@media (hover: hover) and (pointer: fine) {
+  .card-tap:hover { box-shadow: var(--e2), inset 0 0 0 1px var(--hairline); }
+  .card-tap:hover .card-open { text-decoration: underline; text-underline-offset: 3px; }
+}
+/* A see-through button over a "Most wanted" picture: it opens the details.
+   The heart sits above it and still likes. */
+.wanted-open { position: absolute; inset: 0; z-index: 1; border-radius: 20px; cursor: pointer; }
+.wanted-item .like { z-index: 2; }
+
+/* ---------- idea details sheet ---------- */
+
+.sheet.idea-detail { display: flex; flex-direction: column; max-height: min(92dvh, 860px); padding: 0; overflow: hidden; }
+.idea-detail-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 20px 16px; }
+.idea-detail-close {
+  position: absolute; top: 32px; right: 28px; z-index: 2; display: grid; place-items: center;
+  width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: var(--ink); box-shadow: var(--e1);
+}
+.idea-detail-close::after { content: ""; position: absolute; inset: -4px; }
+.idea-detail-photo { aspect-ratio: 4 / 3; border-radius: 14px; margin-bottom: 16px; }
+.idea-detail-photo.card-photo-none { aspect-ratio: 3 / 1; }
+.idea-detail h2 { overflow-wrap: anywhere; }
+.sheet .idea-detail-where { margin-top: 2px; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.sheet .idea-detail-note { margin-top: 12px; font-size: 16px; line-height: 24px; color: var(--ink); }
+.idea-detail-facts { display: grid; gap: 0; margin: 16px 0 0; border-radius: 14px; background: var(--bg); padding: 4px 14px; }
+.idea-detail-facts div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 10px 0; }
+.idea-detail-facts div + div { border-top: 1px solid var(--hairline); }
+.idea-detail-facts dt { font-size: 13px; line-height: 20px; font-weight: 600; color: var(--ink-2); }
+.idea-detail-facts dd { margin: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sheet .idea-detail-by { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.idea-detail-by a { color: var(--dusk); text-underline-offset: 2px; }
+.idea-detail-votes { margin-top: 20px; display: grid; gap: 6px; }
+.idea-detail-votes h3 { font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ink-2); }
+.sheet .idea-detail-votes p { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink); }
+.idea-detail-votes b { font-weight: 600; margin-right: 6px; color: var(--ink-2); }
+.idea-detail-votes .idea-detail-yes { color: var(--clover); }
+.idea-detail-votes .idea-detail-no { color: var(--cherry); }
+.idea-detail-actions { flex: none; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); box-shadow: 0 -1px 0 var(--hairline); }
+.sheet .idea-detail-mine { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink); }
+.idea-detail-undo { flex: none; min-height: 28px; font-size: 13px; font-weight: 600; color: var(--dusk); text-decoration: underline; text-underline-offset: 3px; }
+.idea-detail-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.idea-detail-pass svg { color: var(--cherry); }
+.idea-detail-like svg { color: var(--clover); }
+.idea-detail-pass.on { background: var(--tint-petal); box-shadow: inset 0 0 0 2px var(--cherry); }
+.idea-detail-like.on svg { color: #7FD6A4; }
+@media (min-width: 900px) {
+  .sheet.idea-detail { max-width: 520px; padding: 0; }
+  .idea-detail-scroll { padding: 24px 28px 16px; }
+  .idea-detail-close { top: 34px; right: 38px; }
+  .idea-detail-actions { padding: 12px 28px 20px; }
+}
+
+/* ---------- group chat: read receipts and plan updates ---------- */
+
+.gc-seen { margin: 3px 6px 0; font-size: 11px; line-height: 14px; color: var(--ink-3); }
+.gc-plan-row { max-width: 94%; }
+.gc-plan-row .msg-body { min-width: 0; flex: 1; }
+.gc-plan {
+  width: 100%; min-width: min(240px, 100%); display: grid; gap: 10px; padding: 14px 16px 12px;
+  background: var(--surface); border-radius: 20px; box-shadow: var(--e1);
+  font-size: 14px; line-height: 20px; overflow-wrap: anywhere;
+}
+.gc-plan-label { display: inline-flex; align-items: center; gap: 6px; font-family: var(--label); font-weight: 500; font-size: 12px; line-height: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--forest); }
+.gc-plan-title { font-family: var(--display); font-weight: 700; font-size: 20px; line-height: 24px; letter-spacing: -0.015em; margin-top: -4px; }
+.gc-plan-day { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--hairline); }
+.gc-plan-day b { font-weight: 600; font-size: 13px; line-height: 16px; color: var(--ink-2); }
+.gc-plan-day ul { display: grid; gap: 2px; }
+.gc-plan-day li { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 8px; }
+.gc-plan-day li span { color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gc-plan-day li.gc-plan-note { display: block; color: var(--ink-2); }
+.gc-plan-raw { white-space: pre-wrap; }
+.gc-plan-link {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 2px; border-radius: 999px;
+  background: var(--forest); color: #fff; font-weight: 600; font-size: 14px; text-decoration: none;
+}
+
+/* ---------- the organizer's People view ---------- */
+
+.people { display: none; }
+.view-people .people { display: block; }
+.people-in { max-width: 920px; margin: 0 auto; padding: 24px var(--gutter) 56px; }
+.people-head p { color: var(--ink-2); margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+.people-account {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap;
+  margin-top: 20px; padding: 14px 16px; border-radius: 20px; background: var(--mint); color: var(--forest);
+  font-size: 14px; line-height: 20px;
+}
+.people-account p { flex: 1 1 240px; display: flex; gap: 8px; align-items: flex-start; }
+.people-account p svg { flex: none; margin-top: 2px; }
+.people-account .btn, .people-account .btn-quiet { height: 40px; padding: 0 16px; font-size: 14px; }
+.people-account .form-error { flex: 1 1 100%; }
+
+.people-section { margin-top: 40px; }
+.people-section > .title { margin-bottom: 12px; }
+.people-none { color: var(--ink-2); max-width: 52ch; }
+
+.people-list { display: grid; gap: 8px; }
+.people-row {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px 12px; align-items: center;
+  padding: 14px 16px; border-radius: 20px; background: var(--surface); box-shadow: var(--e1);
+}
+.people-who { display: grid; min-width: 0; }
+.people-who strong { display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 22px; font-weight: 600; }
+.people-who small { padding: 2px 8px; border-radius: 999px; background: var(--sunk); font-size: 11px; line-height: 14px; font-weight: 600; color: var(--ink-2); }
+.people-who span { font-size: 13px; line-height: 16px; color: var(--ink-3); }
+.people-marks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.people-mark {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px;
+  background: var(--tint-marigold); color: #6B4A16; font-size: 13px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.people-mark i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; }
+.people-mark-done { background: var(--tint-forest); color: var(--forest); }
+.people-nudge { grid-column: 1 / -1; display: flex; }
+.people-nudge:empty { display: none; }
+.people-nudge .btn-quiet { height: 44px; padding: 0 16px; font-size: 14px; background: var(--forest); color: #fff; box-shadow: none; }
+.people-done { display: inline-flex; align-items: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--clover); }
+
+.people-total { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.people-total b { font-weight: 600; color: var(--ink); }
+.people-top { display: grid; gap: 4px; margin-top: 12px; }
+.people-top button {
+  width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 12px; align-items: center;
+  padding: 8px; border-radius: 16px; text-align: left;
+}
+.people-top img, .people-top button > i { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--sunk); display: grid; place-items: center; font-style: normal; font-weight: 600; color: var(--ink-3); }
+.people-top-text { display: grid; gap: 6px; min-width: 0; }
+.people-top-text strong { font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.people-bar { display: block; height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.people-bar i { display: block; height: 100%; border-radius: 3px; background: var(--clover); }
+.people-top-count { grid-column: 2; font-size: 13px; line-height: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.people-enjoyed { display: grid; gap: 8px; }
+.people-enjoyed li { display: grid; gap: 6px; padding: 14px 16px; border-radius: 20px; background: var(--surface); box-shadow: var(--e1); }
+.people-enjoyed strong { font-size: 16px; line-height: 22px; font-weight: 600; }
+.people-tally { display: flex; flex-wrap: wrap; gap: 6px; }
+.people-answer { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--sunk); font-size: 13px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.people-answer-yes, .people-answer-again { background: var(--tint-forest); color: var(--forest); }
+.people-answer-mid { background: var(--tint-marigold); color: #6B4A16; }
+.people-answer-no { background: var(--tint-petal); color: #8F251D; }
+.people-said { font-size: 13px; line-height: 18px; color: var(--ink-2); }
+
+@media (hover: hover) and (pointer: fine) { .people-top button:hover { background: var(--surface); } }
+@media (min-width: 900px) {
+  .people-in { padding-top: 40px; padding-bottom: 80px; }
+  .people-row { grid-template-columns: 40px minmax(140px, 200px) minmax(0, 1fr) auto; }
+  .people-marks, .people-nudge { grid-column: auto; }
+  .people-nudge { justify-content: flex-end; min-width: 150px; }
+  .people-nudge:empty { display: flex; }
+  .people-top button { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .people-top img, .people-top button > i { grid-row: auto; }
+  .people-top-count { grid-column: auto; }
+}
+.gc-plan-more { justify-self: start; min-height: 36px; padding: 0 2px; font-weight: 600; font-size: 14px; color: var(--dusk); text-decoration: underline; text-underline-offset: 3px; }

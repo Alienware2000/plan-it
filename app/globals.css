@@ -900,7 +900,8 @@ button:disabled { cursor: default; }
 .board-cal .fc-timegrid-slot-minor { border-top: 0; }
 .board-cal .fc-timegrid-col { border-left: 1px solid var(--fc-border-color) !important; }
 .board-cal .fc-timegrid-axis, .board-cal .fc-timegrid-slot-label { border: 0 !important; }
-.board-cal .fc-timegrid-slot-label-cushion { padding: 0 10px 0 8px; font-size: 12px; line-height: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; transform: translateY(-7px); display: block; white-space: nowrap; }
+/* inline-block, not block: the calendar measures this label to size the time column, and a block would report the column's own width, leaving "10am" under the first day's blocks. */
+.board-cal .fc-timegrid-slot-label-cushion { padding: 0 8px 0 8px; font-size: 12px; line-height: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; transform: translateY(-7px); display: inline-block; white-space: nowrap; }
 .board-cal .fc-timegrid-body { margin-top: 8px; }
 .board-cal .fc-col-header-cell { border-left: 1px solid transparent !important; }
 .board-cal .fc-col-header-cell-cushion { display: block; padding: 0; }

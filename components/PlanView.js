@@ -1,15 +1,31 @@
 "use client";
 
 // The organizer's Plan view: a button that builds the itinerary, then the
-// result as a timeline beside a live map (see PlanBoard). Stops can be moved
-// between days, and the finished plan shared with a read-only link.
+// result as a timeline beside a live map and a calendar (see PlanBoard).
+//
+// This file holds everything that changes the plan. Each change is one call
+// to the server, then a refresh:
+//   move, moveTo, resize   dragging a stop (the server may refuse, with the reason)
+//   place, edit, create, duplicate, remove   from a stop's details card and the event form
+//   setLeg                 how the group travels between two stops
+//   feedback               a member's answer to "Enjoyed?"
+//   suggest, approve, decline   members suggest, the organizer decides
+// The organizer has the final say: a change is only refused for a hard fact
+// (the place is closed then, or the stop is a locked reservation), and the
+// reason is always shown.
 
 import { useEffect, useState } from "react";
-import { formatSpan, formatTime, organizerOf } from "@/lib/cards";
-import { countDays, daysFromCards } from "@/lib/itinerary";
-import { LinkIcon, UndoIcon } from "./Icons";
+import { formatSpan, formatTime, isIdea, organizerOf } from "@/lib/cards";
+import { countDays, daysFromCards, findConflicts, isFixed } from "@/lib/itinerary";
+import { listNames } from "@/lib/people";
+import { SHOW_DAY_EVENT, suggestionLine } from "@/lib/suggestions";
+import { MODE_LABELS } from "@/lib/travel";
+import EventForm from "./EventForm";
+import { LinkIcon, LockIcon, PlusIcon, UndoIcon } from "./Icons";
 import PhotoFan from "./PhotoFan";
 import PlanBoard from "./PlanBoard";
+import PlanExport from "./PlanExport";
+import StopDetails, { KindIcon } from "./StopDetails";
 
 const STAGES = ["Grouping by neighborhood…", "Checking opening hours…", "Timing each day…"];
 
@@ -17,7 +33,11 @@ const STAGES = ["Grouping by neighborhood…", "Checking opening hours…", "Tim
 // Set this to true to show it again (it only ever links to Stripe's own page).
 const SHOW_PRICING = false;
 
-export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOpenVote }) {
+// `cards` is every card on the trip: the ideas, and also the custom events,
+// stays, flights and duplicates that only live on the plan.
+// `messages` (the group chat) and `activity` (who has seen what) come along
+// for the parts of the plan that need them.
+export default function PlanView({ trip, cards, messages = [], activity = {}, me, checkoutUrl, onChanged, onOpenVote }) {
   // The organizer builds and changes the plan. Everyone else only looks at it.
   const organizer = organizerOf(trip);
   const canEdit = me === organizer;
@@ -27,8 +47,18 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(null);   // short message after a change: { text, undo }
   const [copied, setCopied] = useState(false);
+  const [adding, setAdding] = useState(false); // the "Add event" form, before the first plan
+  const [openId, setOpenId] = useState(null);  // before the first plan: the fixed stop whose details are open
+  const [editing, setEditing] = useState(false); // ... and whether its edit form is open
+  const [confirming, setConfirming] = useState(false); // the "Rebuild from votes?" question
 
   async function generate() {
+    const again = Boolean(trip.planned_at);
+    // Where every card is right now, so a rebuild can be taken back with Undo.
+    const before = cards.map((card) => ({
+      id: card.id, status: card.status, day_index: card.day_index, start_min: card.start_min,
+      travel_min: card.travel_min, pinned_min: card.pinned_min, plan_note: card.plan_note,
+    }));
     setBuilding(true);
     setError("");
     try {
@@ -42,10 +72,29 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
       await onChanged();
       setFresh(true);
       setTimeout(() => setFresh(false), 1200);
+      if (again) say("The plan is rebuilt from the votes. Reservations, events, stays and flights stayed where they were.", () => putBack(before), true);
     } catch (problem) {
       setError(problem.message || "The plan could not be built. Try again.");
     } finally {
       setBuilding(false);
+    }
+  }
+
+  // Undo for a rebuild: every card goes back to the day and time it had before.
+  //   before  the list `generate` kept, one entry per card
+  async function putBack(before) {
+    try {
+      const response = await fetch(`/api/trips/${trip.id}/itinerary`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ member: me, restore: before }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      await onChanged();
+      say("The plan is back the way it was before the rebuild.");
+    } catch (problem) {
+      say(problem.message || "That could not be undone.");
     }
   }
 
@@ -57,22 +106,27 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
   }, [building]);
 
   // Shows a short message. `undo` (optional) is a function that takes the change back.
-  function say(text, undo = null) {
-    setNotice({ text, undo });
+  // `long` keeps the message up longer, for a big change like a rebuild.
+  function say(text, undo = null, long = false) {
+    setNotice({ text, undo, long });
   }
   // A message goes away by itself, a little later if it offers Undo.
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), notice.undo ? 8000 : 5000);
+    const wait = notice.long ? 15000 : notice.undo ? 8000 : 5000;
+    const timer = setTimeout(() => setNotice(null), wait);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  // A change in words for the person reading it: to Maya, "Maya's suggestion" is "your suggestion".
+  const toMe = (text) => String(text || "").replace(`${me}'s suggestion`, "your suggestion");
 
   // When someone else changes the plan, say who and what.
   const change = trip.last_change;
   const [seenChange, setSeenChange] = useState(change?.id);
   if (change && change.id !== seenChange) {
     setSeenChange(change.id);
-    if (change.member !== me) setNotice({ text: `${change.member} ${change.text}.`, undo: null });
+    if (change.member !== me) setNotice({ text: `${change.member} ${toMe(change.text)}.`, undo: null });
   }
 
   // Sends one change to the plan and refreshes. Throws with the reason if it is refused.
@@ -105,51 +159,148 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
     };
   }
 
-  // Moves a card to another day (dayIndex) or back to the bank (null).
+  // ---------- changes from the details card, the event form and the travel chips ----------
+
+  // Asks the server for one change, then refreshes. Answers { problem, result }.
+  // `problem` is "" when it worked, or the reason it was refused, in words to
+  // show the person. `result` is what the server sent back, for example the
+  // time a stop was really given.
+  async function askFor(path, body, method = "POST") {
+    try {
+      const response = await fetch(`/api/trips/${trip.id}/${path}`, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, member: me }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) return { problem: result.error || "That did not work. Try again.", result };
+      await onChanged();
+      return { problem: "", result };
+    } catch {
+      return { problem: "That did not reach the server. Check your connection and try again.", result: {} };
+    }
+  }
+  // The same, for the changes where only "did it work?" matters.
+  const ask = async (path, body, method = "POST") => (await askFor(path, body, method)).problem;
+
+  const weekdayOf = (dayIndex) =>
+    new Date(Date.parse(`${trip.start_date}T12:00:00Z`) + dayIndex * 86400000).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+
+  // The time a stop was really given, in words: "3 PM", or when the place is
+  // not open at the time that was asked for, "3 PM, not 4 PM: the closest time
+  // that fits its opening hours". `got` is the start the server sent back.
+  function timeGiven(asked, got) {
+    const start = got ?? asked;
+    if (asked == null || start === asked) return formatTime(start);
+    return `${formatTime(start)}, not ${formatTime(asked)}: the closest time that fits its opening hours`;
+  }
+
+  // Puts a stop at a day, time and visit length (the Move control in the details card).
+  async function place(cardId, { dayIndex, startMin, durationMin }) {
+    const card = cards.find((c) => c.id === cardId);
+    const { problem, result } = await askFor("stops", { cardId, dayIndex, startMin, durationMin }, "PATCH");
+    if (!problem) say(`${card.name} is on ${weekdayOf(dayIndex)} at ${timeGiven(startMin, result.start)}.`, card.status === "scheduled" && !card.reserved ? undoFor(card) : null);
+    return problem;
+  }
+
+  // Saves the edit form: time, description, guests, link, reservation.
+  async function edit(body) {
+    const card = cards.find((c) => c.id === body.cardId);
+    const problem = await ask("stops", body, "PATCH");
+    if (!problem && body.reserved !== undefined && Object.keys(body).length === 2) {
+      say(body.reserved ? `${card.name} is locked. It stays put, and a rebuild plans around it.` : `${card.name} is unlocked. You can move it again.`);
+    } else if (!problem) {
+      say(`${body.name || card.name} is saved.`);
+    }
+    return problem;
+  }
+
+  // Adds a custom event, a stay or a flight.
+  async function create(body) {
+    const problem = await ask("stops", body);
+    if (!problem) say(`${body.name} is on the plan.`);
+    return problem;
+  }
+
+  // Adds the same place to the plan a second time.
+  async function duplicate(cardId, dayIndex, startMin) {
+    const card = cards.find((c) => c.id === cardId);
+    const { problem, result } = await askFor("stops", { copyOf: cardId, dayIndex, startMin });
+    if (!problem) say(`${card.name} is on ${weekdayOf(dayIndex)} too, at ${timeGiven(startMin, result.start)}.`);
+    return problem;
+  }
+
+  // Takes a stop off the plan. An idea can be put back with Undo.
+  async function remove(card) {
+    const problem = await ask("stops", { cardId: card.id }, "DELETE");
+    if (!problem) say(isIdea(card) ? `${card.name} is out of the plan.` : `${card.name} is deleted.`, isIdea(card) && !card.reserved ? undoFor(card) : null);
+    return problem;
+  }
+
+  // Changes how the group travels between two stops next to each other.
+  async function setLeg(from, to, mode) {
+    const problem = await ask("legs", { fromId: from.id, toId: to.id, mode });
+    say(problem || `${MODE_LABELS[mode]} to ${to.name}. The stops after it were re-timed.`);
+    return problem;
+  }
+
+  // A member's answer to "Enjoyed?" (null takes it back).
+  async function feedback(cardId, answer) {
+    const problem = await ask("feedback", { cardId, answer });
+    if (problem) say(problem);
+    return problem;
+  }
+
   // ---------- suggestions: members suggest, the organizer decides ----------
   const suggestions = trip.suggestions || [];
+  // The organizer sees every open suggestion; a member sees their own.
+  const shownSuggestions = canEdit ? suggestions : suggestions.filter((s) => s.member === me);
 
-  async function postSuggest(body) {
-    const response = await fetch(`/api/trips/${trip.id}/suggest`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, member: me }),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "");
-    await onChanged();
-    return result;
+  // A member suggests a day (and maybe a time), or taking a stop out (dayIndex null).
+  async function suggestAt(cardId, dayIndex, atMinute = null) {
+    const { problem, result } = await askFor("suggest", { cardId, dayIndex, atMinute });
+    // A time the place is not open at is moved to the closest one that is, and the member is told.
+    const got = result.suggestion?.startMin;
+    const shifted = atMinute != null && got != null && got !== atMinute;
+    if (!problem) say(`Sent to ${organizer}${shifted ? ` for ${timeGiven(atMinute, got)}` : ""}. It shows on the calendar as a dashed block.`);
+    return problem;
   }
 
   // A member picked a day in the Suggest menu, or dragged a stop to a day.
   async function suggest(cardId, dayIndex) {
     const card = cards.find((c) => c.id === cardId);
     if (!card || (card.status === "scheduled" ? card.day_index : null) === dayIndex) return;
-    try {
-      await postSuggest({ cardId, dayIndex });
-      say(`Suggestion sent to ${organizer}.`);
-    } catch (problem) {
-      say(problem.message || "That suggestion did not send. Try again.");
-    }
+    const problem = await suggestAt(cardId, dayIndex);
+    if (problem) say(problem);
   }
 
-  // The organizer accepts: the change is made, then the suggestion is cleared.
-  async function accept(suggestion) {
-    await move(suggestion.cardId, suggestion.dayIndex);
-    await postSuggest({ dismiss: suggestion.id }).catch(() => {});
+  // The organizer approves: the server makes the change and clears the suggestion.
+  async function approve(suggestion) {
+    const problem = await ask("suggest", { approve: suggestion.id });
+    if (!problem) say(`Done: ${suggestion.text}.`);
+    return problem;
   }
 
-  async function dismiss(suggestion) {
-    await postSuggest({ dismiss: suggestion.id }).catch(() => say("That did not work. Try again."));
+  // The organizer declines, or the member takes their own suggestion back.
+  async function decline(suggestion) {
+    const problem = await ask("suggest", { dismiss: suggestion.id });
+    if (!problem) say(canEdit ? `Declined ${suggestion.member}'s suggestion.` : "Your suggestion is withdrawn.");
+    return problem;
   }
 
+  // What this person may do to a stop. The details card offers what is here.
+  let plan = {};
+  if (canEdit) plan = { say, place, edit, create, duplicate, remove, setLeg, feedback, approve, decline };
+  else if (me) plan = { say, feedback, suggestAt, decline };
+
+  // Moves a card to another day (dayIndex) or out of the plan (null).
   async function move(cardId, dayIndex) {
     const card = cards.find((c) => c.id === cardId);
     if (!card || (card.status === "scheduled" ? card.day_index : null) === dayIndex) return;
     say("Moving " + card.name);
     try {
       await send({ cardId, dayIndex });
-      if (dayIndex === null) say(`${card.name} is back in the bank.`, undoFor(card));
+      if (dayIndex === null) say(isIdea(card) ? `${card.name} is out of the plan.` : `${card.name} is deleted.`, isIdea(card) ? undoFor(card) : null);
       else if (card.status === "scheduled") say(`${card.name} moved. Both days were re-timed.`, undoFor(card));
       else say(`${card.name} added to the plan. That day was re-timed.`, undoFor(card));
     } catch (problem) {
@@ -167,7 +318,7 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
       say(
         result.start === atMinute
           ? `${card.name} now starts at ${formatTime(result.start)}.`
-          : `${card.name} starts at ${formatTime(result.start)}, the closest time that works.`,
+          : `${card.name} starts at ${formatTime(result.start)}, the closest time it is open.`,
         undoFor(card)
       );
       return true;
@@ -183,7 +334,9 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
     if (!card) return false;
     try {
       const result = await send({ cardId, durationMin });
-      say(`${card.name} now takes ${formatSpan(result.minutes)}.`, async () => {
+      // A longer visit may have to start earlier, so it still ends before the place closes.
+      const earlier = result.start != null && result.start !== card.start_min ? `, from ${formatTime(result.start)} so it fits the opening hours` : "";
+      say(`${card.name} now takes ${formatSpan(result.minutes)}${earlier}.`, async () => {
         try {
           await send({ cardId, durationMin: card.duration_min });
           say(`${card.name} is back to ${formatSpan(card.duration_min)}.`);
@@ -204,39 +357,91 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
     setTimeout(() => setCopied(false), 2000);
   }
 
-  const liked = cards.filter((card) => card.likes.length > 0).length;
+  // Votes are counted over the ideas only (not events, stays, flights or duplicates).
+  const ideas = cards.filter(isIdea);
+  const liked = ideas.filter((card) => card.likes.length > 0).length;
 
-  // "2 of 3 have voted. Priya hasn't yet." Anyone with a like or a pass has voted.
-  const waitingOn = trip.members.filter((name) => !cards.some((card) => card.likes.includes(name) || card.skips.includes(name)));
-  const names = waitingOn.length > 1 ? `${waitingOn.slice(0, -1).join(", ")} and ${waitingOn[waitingOn.length - 1]}` : waitingOn[0];
-  const whoVoted = waitingOn.length === 0
-    ? `All ${trip.members.length} have voted.`
-    : `${trip.members.length - waitingOn.length} of ${trip.members.length} have voted. ${names} ${waitingOn.length === 1 ? "hasn't" : "haven't"} yet.`;
+  // Who has voted, in one line. Someone with a like or a pass has started;
+  // someone with an answer on every idea has finished. The line never says
+  // "voted" for a person the trip page is still asking to vote.
+  //   "2 of 3 have started voting. Priya hasn't yet."
+  //   "All 4 have started voting. Maya and Jordan still have ideas left."
+  //   "All 4 have voted on every idea."
+  const votesOf = (name) => ideas.filter((card) => card.likes.includes(name) || card.skips.includes(name)).length;
+  const everyone = trip.members.length;
+  const waitingOn = trip.members.filter((name) => votesOf(name) === 0);
+  const midway = trip.members.filter((name) => votesOf(name) > 0 && votesOf(name) < ideas.length);
+  let whoVoted = `All ${everyone} have voted on every idea.`;
+  if (waitingOn.length > 0) {
+    whoVoted = `${everyone - waitingOn.length} of ${everyone} have started voting. ${listNames(waitingOn)} ${waitingOn.length === 1 ? "hasn't" : "haven't"} yet.`;
+  } else if (midway.length === everyone) {
+    whoVoted = `All ${everyone} have started voting. Nobody has been through every idea yet.`;
+  } else if (midway.length > 0) {
+    whoVoted = `All ${everyone} have started voting. ${listNames(midway)} still ${midway.length === 1 ? "has" : "have"} ideas left.`;
+  }
+
+  // The stops that are already set by hand: stays, flights, events, reservations.
+  const fixed = cards.filter(isFixed).sort((a, b) => a.day_index - b.day_index || a.start_min - b.start_min);
+  const openCard = fixed.find((card) => card.id === openId) || null;
 
   // Before the first plan: explain what will happen and offer the button.
   if (!trip.planned_at) {
     return (
       <div className="plan-start">
-        <PhotoFan cards={[...cards].sort((a, b) => b.likes.length - a.likes.length)} />
+        <PhotoFan cards={[...ideas].sort((a, b) => b.likes.length - a.likes.length)} />
         <h1>{canEdit ? "Ready when the votes are in" : "No plan yet"}</h1>
         <p>
           PLAN-IT takes the ideas the group liked most, puts places that are near each other
           on the same day, and times each day around opening hours and travel.
         </p>
         <p className="plan-count">
-          {liked} of {cards.length} ideas have at least one like, across {countDays(trip)} days.
+          {liked} of {ideas.length} ideas have at least one like, across {countDays(trip)} {countDays(trip) === 1 ? "day" : "days"}.
         </p>
         <p className="plan-count">{whoVoted}</p>
+        {/* The stay, flights and reservations that are already set. The plan is built around them. */}
+        {fixed.length > 0 && (
+          <div className="event-fixed">
+            <p>Already set. The plan is built around {fixed.length === 1 ? "it" : "these"}. Tap one {canEdit ? "to change or delete it" : "for its details"}:</p>
+            <ul>
+              {fixed.map((card) => (
+                <li key={card.id}>
+                  <button type="button" onClick={() => { setEditing(false); setOpenId(card.id); }} aria-label={`${card.name}. Open details.`}>
+                    {card.reserved ? <LockIcon size={14} /> : <KindIcon card={card} size={14} />}
+                    <b>{card.name}</b>
+                    <span>{weekdayOf(card.day_index)}, {formatTime(card.start_min)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {/* The details of one of them, with Edit and Delete for the organizer, before any plan exists. */}
+        {openCard && !editing && (
+          <StopDetails key={openCard.id} card={openCard} trip={trip} days={daysFromCards(trip, cards)} me={me} canEdit={canEdit}
+            plan={canEdit ? plan : {}} onEdit={canEdit ? () => setEditing(true) : undefined} onClose={() => setOpenId(null)} />
+        )}
+        {openCard && editing && (
+          <EventForm trip={trip} days={daysFromCards(trip, cards)} card={openCard} stays={cards.filter((card) => card.kind === "stay")}
+            onClose={() => setEditing(false)}
+            onSave={async (body) => { const problem = await edit(body); if (!problem) setEditing(false); return problem; }} />
+        )}
         {error && <p className="form-error" role="alert">{error}</p>}
         {canEdit ? (
           <>
             <button className="btn" onClick={generate} disabled={building || liked === 0}>
               {building ? STAGES[stage] : "Make the plan"}
             </button>
+            <button className="btn-quiet" onClick={() => setAdding(true)}><PlusIcon size={18} /> Add a stay, flight or event</button>
             {liked > 0 && waitingOn.length > 0 && (
               <p className="plan-later">You can make the plan now and rebuild when more votes come in.</p>
             )}
             {liked === 0 && <button className="btn-text" onClick={onOpenVote}>Vote on ideas first</button>}
+            {adding && (
+              <EventForm trip={trip} days={daysFromCards(trip, cards)} stays={cards.filter((card) => card.kind === "stay")}
+                onClose={() => setAdding(false)}
+                onSave={async (body) => { const problem = await create(body); if (!problem) setAdding(false); return problem; }} />
+            )}
+            {notice && <div className="toast" role="status"><span>{notice.text}</span></div>}
           </>
         ) : (
           <>
@@ -251,6 +456,15 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
   const days = daysFromCards(trip, cards);
   const bank = cards.filter((card) => card.status !== "scheduled");
   const stopCount = cards.length - bank.length;
+  // The Export button (PDF, video, group chat). Everyone on the trip gets it.
+  const exportButton = <PlanExport trip={trip} cards={cards} days={days} me={me} canEdit={canEdit} onPosted={onChanged} />;
+
+  // What needs the organizer's eye: a clash on the plan, and suggestions waiting.
+  const conflicts = findConflicts(days);
+  const waiting = suggestionLine(trip, me, organizer);
+  // Shows a day on the calendar (PlanBoard listens for this), pointing at a suggestion if one is named.
+  const showDay = (dayIndex, suggestionId = null) =>
+    window.dispatchEvent(new CustomEvent(SHOW_DAY_EVENT, { detail: { dayIndex, suggestionId } }));
 
   const head = (
     <>
@@ -258,39 +472,48 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
         <div>
           <h1>The plan</h1>
           <p>
-            {stopCount} stops over {days.length} days. Tap a stop to see it on the map.{" "}
-            {canEdit ? "Drag it to another day, or use Move, to change the plan." : `${organizer} is the organizer and makes the changes. Use Suggest on a stop to propose one.`}
+            {stopCount} {stopCount === 1 ? "stop" : "stops"} over {days.length} {days.length === 1 ? "day" : "days"}. Tap a stop for its details.{" "}
+            {canEdit
+              ? "Drag it, or use Move, to change the plan. A stop with a lock is a reservation and stays put."
+              : `${organizer} is the organizer and makes the changes. Tap a stop to suggest one.`}
           </p>
           <p className="plan-voted">{whoVoted}{canEdit && waitingOn.length > 0 ? " Rebuild when more votes come in." : ""}</p>
-          {change && <p className="plan-last">Last change: {change.member === me ? "you" : change.member} {change.text}.</p>}
+          {change && <p className="plan-last">Last change: {change.member === me ? "you" : change.member} {toMe(change.text)}.</p>}
         </div>
-        {canEdit && (
+        {canEdit ? (
           <div className="plan-actions">
             <button className="btn" onClick={copyShareLink}>
               <LinkIcon size={18} /> {copied ? "Copied" : "Copy share link"}
             </button>
-            <button className="btn-quiet" onClick={generate} disabled={building}>
+            {exportButton}
+            <button className="btn-quiet" onClick={() => setConfirming(true)} disabled={building} title="Plans the voted ideas again. Reservations, events, stays and flights stay where they are.">
               {building ? STAGES[stage] : "Rebuild from votes"}
             </button>
           </div>
+        ) : (
+          <div className="plan-actions">{exportButton}</div>
         )}
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      {/* Suggested changes. The organizer accepts or dismisses; a member sees their own. */}
-      {(canEdit ? suggestions : suggestions.filter((s) => s.member === me)).length > 0 && (
-        <ul className="suggestions" aria-label="Suggested changes">
-          {(canEdit ? suggestions : suggestions.filter((s) => s.member === me)).map((s) => (
-            <li key={s.id}>
-              <span>
-                <b>{canEdit ? `${s.member} suggests:` : "You suggested:"}</b> {s.text}.
-                {!canEdit && ` Waiting for ${organizer}.`}
-              </span>
-              {canEdit && <button className="btn" onClick={() => accept(s)}>Approve</button>}
-              <button className="btn-quiet" onClick={() => dismiss(s)}>{canEdit ? "Decline" : "Take back"}</button>
-            </li>
-          ))}
-        </ul>
+      {/* A clash with a reservation, or two stops at once. Tapping it shows that day. */}
+      {conflicts.length > 0 && (
+        <button type="button" className="lock-warning lock-warning-top" onClick={() => showDay(conflicts[0].dayIndex)}>
+          <b>{conflicts.length === 1 ? "1 clash to sort out." : `${conflicts.length} clashes to sort out.`}</b> {conflicts[0].text}
+        </button>
+      )}
+
+      {/* Suggestions live on the calendar as dashed blocks. This one line says so and jumps there. */}
+      {waiting && (
+        <button type="button" className="ghost-line" onClick={() => showDay(waiting.dayIndex, waiting.id)}>
+          <i aria-hidden="true" />
+          <span>
+            {canEdit
+              ? `${waiting.count === 1 ? "1 suggestion is" : `${waiting.count} suggestions are`} waiting for you on the calendar.`
+              : `Your suggestion is on the calendar, waiting for ${organizer}.`}
+          </span>
+          <b>Show</b>
+        </button>
       )}
 
       {/* Checkout: just a link to Stripe's own payment page. No payment code lives in this app. */}
@@ -307,23 +530,39 @@ export default function PlanView({ trip, cards, me, checkoutUrl, onChanged, onOp
 
   return (
     <>
-      <PlanBoard days={days} bank={bank} onMove={canEdit ? move : me ? suggest : undefined} suggesting={!canEdit} onMoveTo={canEdit ? moveTo : undefined} onResize={canEdit ? resize : undefined} head={head} fresh={fresh}>
+      <PlanBoard trip={trip} days={days} bank={bank} me={me} canEdit={canEdit} plan={plan} suggestions={shownSuggestions}
+        onMove={canEdit ? move : me ? suggest : undefined} suggesting={!canEdit} onMoveTo={canEdit ? moveTo : undefined} onResize={canEdit ? resize : undefined} head={head} fresh={fresh}>
         <details className="rules">
           <summary>How this plan was made</summary>
           <ol>
-            <li>Ideas are ranked by likes. Ideas nobody liked stay in the bank.</li>
+            <li>Reservations, custom events, stays and flights are fixed points. They stay exactly where you put them, and everything else is planned around them.</li>
+            <li>Ideas are ranked by likes. Ideas nobody liked stay out of the plan.</li>
             <li>Starting from the most liked, each idea joins the day whose other stops are closest to it, leaning towards emptier days so the trip stays even.</li>
-            <li>Meals start at lunch (11:30 to 2) or dinner (6 to 9). Bars and karaoke start at 6 PM or later.</li>
+            <li>Lunch starts between 11 and 2:30. Dinner starts any time from 5 PM and is over by 10 PM. Bars and karaoke start at 6 PM or later.</li>
             <li>Within a day, stops are put in the order with the least travel where every place is open when you arrive.</li>
-            <li>Travel time is estimated from distance: short hops are walked, longer ones count as a train ride.</li>
+            <li>Travel time is an estimate from the distance: short hops are walked, longer ones go by transit. Tap a travel chip to pick walk, transit, drive or bike for that leg. The choice is kept through a rebuild.</li>
             <li>A day runs from {formatTime(trip.day_start)} to {formatTime(trip.day_end)}, holds at most six stops and two meals.</li>
             <li>Two stops swap days whenever that cuts the travel.</li>
             <li>Each day is scored by how much of it is spoken for: light, balanced or packed.</li>
-            <li>When you move a stop, the days it left and joined are re-timed with the same rules.</li>
-            <li>When you drag a stop to a time on the calendar, it starts then if its opening hours and the other stops allow, and the stops after it shift. It keeps that time through later changes, until you rebuild from votes.</li>
+            <li>These rules are for the planner, not for you. When you move a stop yourself it goes where you put it, and the stops in its way move later. A move is only refused when the place is closed then, or the stop is a locked reservation.</li>
+            <li>A stop you placed keeps its time through later changes, until you rebuild from votes. A reservation keeps it through a rebuild too.</li>
           </ol>
         </details>
       </PlanBoard>
+      {/* Rebuilding replaces the changes made by hand, so it asks first. */}
+      {confirming && (
+        <div className="stop-detail-back" onPointerDown={(e) => { if (e.target === e.currentTarget) setConfirming(false); }}>
+          <section className="stop-detail event-form" role="dialog" aria-modal="true" aria-label="Rebuild the plan from votes?">
+            <header className="event-head"><h2>Rebuild from votes?</h2></header>
+            <p className="event-ask">The voted ideas are planned again from scratch. Stops you moved by hand go back to where the planner puts them. If it is not what you wanted, press Undo on the message that follows.</p>
+            <p className="event-ask">Reservations, events, stays, flights and the ways you chose to travel stay exactly as they are.</p>
+            <div className="event-actions">
+              <button type="button" className="btn-quiet" onClick={() => setConfirming(false)}>Keep this plan</button>
+              <button type="button" className="btn" onClick={() => { setConfirming(false); generate(); }}>Rebuild</button>
+            </div>
+          </section>
+        </div>
+      )}
       {notice && (
         <div className={notice.undo ? "toast toast-act" : "toast"} role="status">
           <span>{notice.text}</span>

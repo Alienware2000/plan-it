@@ -1,0 +1,90 @@
+/* Export: the Export button and its menu on the Plan tab, and the progress
+   shown while a PDF or a video is being made.
+   Follow DESIGN.md. Colours and spacing come from the variables at the top
+   of app/globals.css. This file loads after globals.css, so a rule here
+   wins over one there with the same selector.
+   Every class here starts with "plan-export" (plain ".export" already
+   belongs to the WhatsApp import panel). */
+
+.plan-export { position: relative; display: inline-flex; }
+
+/* The menu that drops under the Export button. */
+.plan-export-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 30;
+  min-width: 264px; margin: 0; padding: 8px; list-style: none;
+  background: var(--surface); border-radius: 16px; box-shadow: var(--e2);
+  animation: plan-export-drop 200ms var(--ease-out);
+}
+@keyframes plan-export-drop { from { opacity: 0; transform: translateY(-4px); } }
+/* One choice: an icon, its name, and a line saying what it does. */
+.plan-export-menu button {
+  display: grid; grid-template-columns: 20px 1fr; column-gap: 12px; row-gap: 2px; align-items: center;
+  width: 100%; min-height: 56px; padding: 8px 12px; text-align: left;
+  background: none; border: 0; border-radius: 10px; font: inherit; color: var(--ink); cursor: pointer;
+}
+.plan-export-menu button svg { grid-row: 1 / span 2; color: var(--forest); }
+.plan-export-menu button b { font-weight: 600; font-size: 15px; line-height: 20px; }
+.plan-export-menu button span { grid-column: 2; font-size: 13px; line-height: 16px; color: var(--ink-3); }
+.plan-export-menu button:focus-visible { outline: 2px solid var(--dusk); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .plan-export-menu button:hover { background: var(--tint-forest); } }
+
+/* In the compact heading (no list beside the map) the buttons sit on the
+   right, so the menu opens towards the left. */
+@media (min-width: 1000px) {
+  .views-mc .plan-export-menu, .views-m .plan-export-menu, .views-c .plan-export-menu { left: auto; right: 0; }
+}
+
+/* On a phone the menu spans the row of buttons, so it never runs off the screen. */
+@media (max-width: 599px) {
+  .plan-actions { position: relative; }
+  .plan-export { position: static; }
+  .plan-export-menu { left: 0; right: 0; }
+}
+
+/* ---------- the sheet that shows an export being made ----------
+   It reuses the app's sheet (.sheet-back and .sheet in globals.css): a
+   bottom sheet on a phone, a centred card on a laptop. */
+
+.plan-export-back { z-index: 60; }
+.plan-export-sheet { max-width: 480px; max-height: calc(100dvh - 24px); overflow-y: auto; }
+.plan-export-sheet p { font-size: 15px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.plan-export-sheet p b { color: var(--ink); font-weight: 600; }
+.plan-export-sheet .plan-export-note { margin-top: 12px; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.plan-export-sheet .plan-export-problem { color: var(--cherry); font-weight: 600; }
+
+/* "Saved to your downloads", with a green tick. */
+.plan-export-sheet .plan-export-ready { display: flex; align-items: center; gap: 8px; color: var(--clover); font-weight: 600; }
+
+/* The finished file: its name, then its size. */
+.plan-export-sheet .plan-export-file { display: grid; gap: 2px; margin-top: 16px; padding: 12px 16px; border-radius: 14px; background: var(--sunk); }
+.plan-export-file b { overflow-wrap: anywhere; }
+.plan-export-file span { font-size: 13px; line-height: 16px; color: var(--ink-2); }
+
+/* The progress bar. The fill grows by scaling, so it stays smooth. */
+.plan-export-bar { height: 8px; margin-top: 16px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+.plan-export-bar i { display: block; height: 100%; border-radius: 999px; background: var(--forest); transform-origin: left center; transition: transform 600ms linear; }
+/* When there is no count to show (the PDF), a short piece slides along. */
+.plan-export-bar-busy i { width: 40%; animation: plan-export-slide 1.2s var(--ease-in-out) infinite alternate; }
+@keyframes plan-export-slide { from { transform: translateX(-20%); } to { transform: translateX(170%); } }
+
+/* What will be posted to the group chat. */
+.plan-export-preview {
+  margin: 16px 0 0; padding: 14px 16px; max-height: min(42vh, 340px); overflow: auto;
+  border-radius: 14px; background: var(--sunk);
+  font-family: var(--text); font-size: 13px; line-height: 19px; color: var(--ink);
+  white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.plan-export-preview:focus-visible { outline: 2px solid var(--dusk); outline-offset: 2px; }
+
+/* The finished video, ready to watch before it is sent on. */
+.plan-export-video { display: block; width: 100%; max-height: 38vh; margin-top: 16px; border-radius: 14px; background: var(--ink); }
+
+/* The buttons at the foot of the sheet: side by side, the main one last. */
+.plan-export-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.plan-export-actions .btn, .plan-export-actions .btn-quiet { flex: 1 1 auto; }
+@media (min-width: 900px) { .plan-export-actions .btn, .plan-export-actions .btn-quiet { flex: 0 0 auto; min-width: 120px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-export-menu { animation-name: fade-in; }
+  .plan-export-bar-busy i { animation: none; width: 100%; opacity: 0.5; }
+}

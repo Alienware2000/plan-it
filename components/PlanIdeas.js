@@ -6,12 +6,14 @@
 //   - Drag it onto the map (or press its pin button) to see where it is next
 //     to the planned stops, then pick a day there.
 //   - Dragging a calendar block back here takes it out of the plan.
+//   - Tap an idea to open its details. "Add event" (the organizer's) sits
+//     above the list, for things nobody votes on: an event, a stay, a flight.
 
 import { Draggable } from "@fullcalendar/interaction";
 import { useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS, formatSpan } from "@/lib/cards";
-import { HeartIcon } from "./Icons";
-import { MoveMenu } from "./PlanDays";
+import { HeartIcon, PlusIcon } from "./Icons";
+import { MoveMenu, whyLeftOut } from "./PlanDays";
 
 // The small pin on the "see it on the map" button.
 export function PinIcon({ size = 16 }) {
@@ -29,7 +31,7 @@ const SORTS = {
   name: (a, b) => a.name.localeCompare(b.name),
 };
 
-export default function PlanIdeas({ bank, days, onMove, onTry, tryingId, suggesting }) {
+export default function PlanIdeas({ bank, days, onMove, onTry, tryingId, suggesting, onAdd, onOpen }) {
   const list = useRef(null);
   const held = useRef(null); // the idea being dragged right now
   const [search, setSearch] = useState("");
@@ -73,6 +75,7 @@ export default function PlanIdeas({ bank, days, onMove, onTry, tryingId, suggest
 
   return (
     <section className="ideas-col" aria-label="Ideas not in the plan">
+      {onAdd && <button type="button" className="btn-quiet event-add" onClick={() => onAdd()}><PlusIcon size={18} /> Add event</button>}
       <h2>Not in the plan</h2>
       <p className="ideas-hint">
         {bank.length === 0
@@ -108,12 +111,15 @@ export default function PlanIdeas({ bank, days, onMove, onTry, tryingId, suggest
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={card.image_url} alt="" className="idea-photo" draggable={false} />
               : <span className="idea-photo idea-letter">{card.name.slice(0, 1)}</span>}
-            <div className="stop-text">
+            <div className="stop-text event-open" role="button" tabIndex={0} aria-label={`${card.name}. Open details.`}
+              onClick={() => onOpen?.(card)} onKeyDown={(event) => { if (event.key === "Enter") onOpen?.(card); }}>
               <strong>{card.name}</strong>
               <span className="idea-meta">
                 {[card.area, formatSpan(card.duration_min)].filter(Boolean).join(", ")}
                 <span className="stop-likes"><HeartIcon size={12} />{card.likes.length}</span>
               </span>
+              {/* An idea people liked that the planner still left out: say why. */}
+              {card.likes.length > 0 && whyLeftOut(card) && <span className="event-why">{whyLeftOut(card)}</span>}
             </div>
             {onTry && card.lat != null && (
               <button className="idea-pin" onClick={() => onTry(card.id)} aria-label={`See ${card.name} on the map`} title="See on the map"><PinIcon /></button>

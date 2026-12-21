@@ -1,0 +1,17 @@
+/* The privacy page (/privacy). It reuses the sign-in card and only adds
+   reading styles for a page of text. */
+
+.privacy-card { max-width: 680px; gap: 12px; }
+.privacy-title { font-family: var(--display); font-size: 32px; line-height: 36px; letter-spacing: -0.01em; }
+.privacy-lead { color: var(--ink-2); }
+.privacy-card h2 { font-size: 17px; line-height: 24px; font-weight: 700; margin-top: 10px; }
+.privacy-card p, .privacy-card li { font-size: 15px; line-height: 23px; color: var(--ink); }
+.privacy-card ul { display: grid; gap: 6px; padding-left: 20px; list-style: disc; }
+.privacy-card a { color: var(--forest); text-decoration: underline; text-underline-offset: 2px; }
+.privacy-card .auth-back { margin-top: 8px; }
+
+/* The small links to the privacy page: under the home page and the sign-in card. */
+.home-foot { padding-top: 28px; text-align: center; font-size: 14px; line-height: 20px; }
+.home-foot a { color: rgba(255, 255, 255, 0.78); text-decoration: underline; text-underline-offset: 3px; }
+.auth-fine { text-align: center; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.auth-fine a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }

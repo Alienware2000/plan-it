@@ -1,11 +1,14 @@
 "use client";
 
-// The group chat panel. Whatever a member sends here (a message, a link,
-// a pasted screenshot, or several links at once) is turned into Activity Cards.
+// The group chat: one thread for everyone on the trip. A message that names
+// a place (or a link, a pasted screenshot, or several links at once) is also
+// turned into Activity Cards. "Plan update" posts from the Export menu show
+// up here as a card, and each message says who has seen it.
 
 import { useEffect, useRef, useState, Fragment } from "react";
 import { findLinks, linkSource } from "@/lib/links";
-import { CloseIcon, ImageIcon, ListIcon, SendIcon } from "./Icons";
+import { listNames, seenBy } from "@/lib/people";
+import { CalendarIcon, CloseIcon, ImageIcon, ListIcon, SendIcon } from "./Icons";
 import { Avatar } from "./People";
 
 // Shrinks a pasted or picked image so it is quick to send and to read.
@@ -44,7 +47,77 @@ function MessageText({ text }) {
   return parts;
 }
 
-export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCard, onImport }) {
+// A "Plan update" post, shown as a card. Its text is written by the export
+// (see lib/plan-summary.js) in a fixed shape:
+//   Plan update: <trip name>
+//   (blank line)
+//   Friday, May 14
+//   9 AM  Ueno Park
+//   (blank line between days)
+//   See the full plan: <link>
+// If the text is not in that shape it is shown as it is, with its line breaks.
+function PlanUpdate({ text }) {
+  const [all, setAll] = useState(false); // a long plan starts folded to its first two days
+  const blocks = String(text || "").trim().split(/\n\s*\n/).map((block) => block.split("\n").map((line) => line.trim()).filter(Boolean)).filter((lines) => lines.length > 0);
+  const title = blocks[0]?.[0] || "";
+  if (!/^plan update/i.test(title) || blocks.length < 2) {
+    return <div className="gc-plan"><p className="gc-plan-raw"><MessageText text={text} /></p></div>;
+  }
+
+  // The link is on the last line. Everything between is one block per day.
+  const days = blocks.slice(1).map((lines) => [...lines]);
+  let link = "";
+  const lastDay = days[days.length - 1];
+  const lastLine = lastDay[lastDay.length - 1];
+  if (findLinks(lastLine).length > 0) {
+    link = findLinks(lastLine)[0];
+    lastDay.pop();
+    if (lastDay.length === 0) days.pop();
+  }
+  const tripName = title.replace(/^plan update:?\s*/i, "");
+
+  return (
+    <div className="gc-plan">
+      <p className="gc-plan-label"><CalendarIcon size={14} /> Plan update</p>
+      {tripName && <strong className="gc-plan-title">{tripName}</strong>}
+      {(all ? days : days.slice(0, 2)).map(([heading, ...stops], i) => (
+        <div className="gc-plan-day" key={i}>
+          <b>{heading}</b>
+          <ul>
+            {stops.map((line, j) => {
+              // "9 AM  Ueno Park": the time, two spaces, the place.
+              const [time, ...rest] = line.split(/\s{2,}/);
+              return rest.length > 0
+                ? <li key={j}><span>{time}</span>{rest.join(" ")}</li>
+                : <li key={j} className="gc-plan-note">{line}</li>;
+            })}
+          </ul>
+        </div>
+      ))}
+      {days.length > 2 && (
+        <button className="gc-plan-more" onClick={() => setAll(!all)} aria-expanded={all}>
+          {all ? "Show less" : `Show all ${days.length} days`}
+        </button>
+      )}
+      {link && <a className="gc-plan-link" href={link} target="_blank" rel="noreferrer">See the full plan</a>}
+    </div>
+  );
+}
+
+// "Seen by Maya and Jordan", under a message. `names` are the members who
+// had the chat open after it was sent; `others` is everyone but the sender.
+// The person looking is left out of the names: they know they have seen it.
+function seenText(names, others, me, mine) {
+  if (others.length === 0) return "";
+  if (names.length === others.length) return "Seen by everyone";
+  const shown = names.filter((name) => name !== me);
+  if (shown.length === 0) return mine ? "Sent, not seen yet" : "";
+  return `Seen by ${listNames(shown)}`;
+}
+
+// `activity` is the trip's record of who has seen what (see lib/people.js);
+// it is what the "Seen by" lines are made from.
+export default function Chat({ trip, cards, messages, activity = {}, me, open, onSent, onOpenCard, onImport }) {
   const [text, setText] = useState("");
   const [image, setImage] = useState(null);
   const [bulk, setBulk] = useState(false);
@@ -59,8 +132,17 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
   const saved = messages.filter((m) => !(sending.length > 0 && m.sender === me && m.status === "reading"));
   const shown = [...saved, ...sending];
 
+  // Who has seen each message, as words. A line is only shown where it
+  // changes, so a run of messages seen by the same people says so once.
+  const seenLines = shown.map((message) => {
+    if (!message.created_at) return ""; // still on its way
+    const others = trip.members.filter((name) => name !== message.sender);
+    return seenText(seenBy(message, activity, trip.members), others, me, message.sender === me);
+  });
+
   // Keep the newest message in view, also when the chat tab is opened on a phone.
-  const lastKey = shown.length ? `${shown.length}:${shown[shown.length - 1].status}` : "";
+  // (The "Seen by" line under the last message counts too, so it is not cut off.)
+  const lastKey = shown.length ? `${shown.length}:${shown[shown.length - 1].status}:${seenLines[seenLines.length - 1]}` : "";
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [lastKey, open]);
@@ -128,27 +210,44 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
   return (
     <section
       className="chat"
-      aria-label="Add an idea by hand"
+      aria-label="Group chat"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => { e.preventDefault(); attach(e.dataTransfer.files[0]); }}
     >
       <header className="chat-head">
-        <h2>Add an idea by hand</h2>
-        <p>Type a place, paste a link or drop a screenshot.</p>
+        <h2>Group chat</h2>
+        <p>Everyone on the trip. Places, links and screenshots become cards.</p>
         {onImport && <button className="btn-text chat-import" onClick={onImport}>Update from group chat</button>}
       </header>
 
       <div className="chat-scroll" ref={scroller}>
         {shown.length === 0 && (
           <p className="chat-empty">
-            Nothing added by hand yet. Type a place name or drop a screenshot here.
+            No messages yet. Say hi, or send a place to start the pile.
           </p>
         )}
         {shown.map((message, i) => {
           const mine = message.sender === me;
-          const firstOfRun = i === 0 || shown[i - 1].sender !== message.sender || shown[i - 1].status === "ask";
+          const firstOfRun = i === 0 || shown[i - 1].sender !== message.sender || shown[i - 1].status === "ask" || shown[i - 1].kind === "plan_update";
           const made = (message.card_ids || []).map((id) => cardsById[id]).filter(Boolean);
           const imageSrc = message.localImage || (message.has_image ? `/api/messages/${message.id}/image` : null);
+          // Say who has seen it under the last message, and wherever the answer changes.
+          const seen = seenLines[i] && (i === shown.length - 1 || shown[i + 1].sender !== message.sender || seenLines[i + 1] !== seenLines[i]) ? seenLines[i] : "";
+
+          // A "Plan update" post is a card, not a bubble, and makes no ideas.
+          if (message.kind === "plan_update") {
+            return (
+              <div key={message.id} className={`msg msg-first gc-plan-row${mine ? " msg-mine" : ""}`}>
+                {!mine && <Avatar members={trip.members} name={message.sender} size={28} />}
+                <div className="msg-body">
+                  <span className="msg-name">{mine ? "You shared the plan" : `${message.sender} shared the plan`}</span>
+                  <PlanUpdate text={message.text} />
+                  {seen && <span className="gc-seen">{seen}</span>}
+                </div>
+              </div>
+            );
+          }
+
           const row = (
             <div key={message.id} className={`msg${mine ? " msg-mine" : ""}${firstOfRun ? " msg-first" : ""}`}>
               {!mine && (firstOfRun ? <Avatar members={trip.members} name={message.sender} size={28} /> : <span className="msg-indent" />)}
@@ -169,7 +268,7 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
                 )}
                 {/* The card this message became: a small photo and the name. */}
                 {message.status !== "reading" && made.map((card) => (
-                  <button key={card.id} className="mini" onClick={() => onOpenCard(card.id)} aria-label={`Show ${card.name} in the Activity Bank`}>
+                  <button key={card.id} className="mini" onClick={() => onOpenCard(card.id)} aria-label={`${card.name}. Open the details`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {card.image_url ? <img src={card.image_url} alt="" /> : <i>{card.name.slice(0, 1).toUpperCase()}</i>}
                     <span>
@@ -178,6 +277,7 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
                     </span>
                   </button>
                 ))}
+                {seen && message.status !== "reading" && <span className="gc-seen">{seen}</span>}
               </div>
             </div>
           );
@@ -228,6 +328,7 @@ export default function Chat({ trip, cards, messages, me, open, onSent, onOpenCa
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
+            onFocus={() => setTimeout(() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight }), 350)}
             rows={bulk ? 5 : 1}
             placeholder={bulk ? "Paste your links here" : `Message as ${me || "..."}`}
             aria-label={bulk ? "Several links or ideas, one per line" : "Message"}

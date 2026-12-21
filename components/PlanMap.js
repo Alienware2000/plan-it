@@ -7,17 +7,29 @@
 //   - Every stop is a round pin showing the place's photo, joined by a route line.
 //   - The day in focus is drawn strong and named; other days fade back.
 //   - A selected stop gets a close, tilted view with 3D buildings.
+//   - Custom events, flights and stays with a known place are pins too. A stay
+//     (where the group sleeps) shows a bed and stays on the map for every day it covers.
 //
 // Drawn with the MapLibre library. All map labels are in English.
 
 import { useEffect, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { formatSpan, formatTime } from "@/lib/cards";
-import { SETTINGS, dayColor, distanceKm, travelMinutes } from "@/lib/itinerary";
+import { dayColor, distanceKm } from "@/lib/itinerary";
+import { legBetween, legText } from "@/lib/travel";
 import { MAP_STYLE, arc, prepareMap } from "@/lib/mapstyle";
 
 const weekday = (day, length = "long") => day.date.toLocaleDateString("en-US", { weekday: length, timeZone: "UTC" });
 const located = (card) => card.lat != null && card.lng != null;
+
+// A small drawing for a pin with no photo: a bed for a stay, a plane for a flight.
+const GLYPHS = {
+  stay: '<path d="M3.5 18.5v-12M3.5 15h17v3.5M20.5 15v-2.5a3 3 0 0 0-3-3H10V15" /><circle cx="6.8" cy="11.5" r="1.6" />',
+  flight: '<path d="M10.5 13.5L3.5 11l1.5-1.5 7 .5 4.5-4.5c1-1 2.8-1.3 3.5-.5s.5 2.5-.5 3.5L15 13l.5 7-1.5 1.5-2.5-7-3 3v2.5L7 21.5 6 18l-3.5-1 1.5-1.5H6.5z" />',
+};
+function glyph(kind) {
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLYPHS[kind]}</svg>`;
+}
 
 export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {}, trying = null, onTryDay, onStopTrying, suggesting, onPickDay, onPickStop }) {
   const box = useRef(null);       // the <div> the map draws into
@@ -31,7 +43,13 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
   useEffect(() => { pickStop.current = onPickStop; });
 
   // Changes whenever the stops or their order change, so we know when to redraw.
-  const signature = days.map((day) => day.stops.map((card) => card.id).join(",")).join("|");
+  // Each stay over nights once, however many days it covers.
+  const stays = [...new Map(days.flatMap((day) => day.stays || []).map((stay) => [stay.id, stay])).values()].filter(located);
+  const signature = [
+    days.map((day) => day.stops.map((card) => `${card.id}@${card.lat},${card.lng}`).join(",")).join("|"),
+    stays.map((stay) => `${stay.id}@${stay.lat},${stay.lng}:${stay.day_index}:${stay.duration_min}`).join(","),
+  ].join("#");
+  const changedKey = Object.keys(changed).join(); // the stops that just changed, as one word
 
   // ----- start the map once -----
   useEffect(() => {
@@ -102,6 +120,8 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
           photo.src = card.image_url;
           photo.alt = "";
           number.append(photo);
+        } else if (GLYPHS[card.kind]) {
+          number.innerHTML = glyph(card.kind);
         } else {
           number.textContent = String(i + 1);
         }
@@ -123,6 +143,21 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
         });
       }
     }
+    // Where the group is staying: one pin with a bed, for all the days it covers.
+    for (const stay of stays) {
+      const pin = document.createElement("button");
+      pin.className = "pin event-pin";
+      pin.setAttribute("aria-label", `${stay.name}, where the group is staying`);
+      const face = document.createElement("b");
+      face.innerHTML = glyph("stay");
+      const name = document.createElement("span");
+      name.textContent = stay.name;
+      pin.append(face, name);
+      pin.addEventListener("click", (event) => { event.stopPropagation(); pickStop.current(stay, "map"); });
+      const marker = new maplibre.Marker({ element: pin, anchor: "left", offset: [-18, 0] }).setLngLat([stay.lng, stay.lat]).addTo(map);
+      const lastDay = stay.day_index + Math.floor((stay.start_min + stay.duration_min) / 1440);
+      pins.current[stay.id] = { marker, day: null, from: stay.day_index, to: lastDay, card: stay };
+    }
     map.getSource("routes").setData({ type: "FeatureCollection", features: routes });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, signature]);
@@ -133,8 +168,10 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     if (!ready || !map) return;
     for (const [id, pin] of Object.entries(pins.current)) {
       const element = pin.marker.getElement();
-      element.classList.toggle("pin-dim", focusDay !== null && pin.day !== focusDay);
-      element.classList.toggle("pin-named", pin.day === focusDay);
+      // A stay is on the map for every day it covers; a stop only for its own day.
+      const onDay = pin.day === null ? focusDay >= pin.from && focusDay <= pin.to : pin.day === focusDay;
+      element.classList.toggle("pin-dim", focusDay !== null && !onDay);
+      element.classList.toggle("pin-named", pin.day !== null && pin.day === focusDay);
       element.classList.toggle("pin-active", id === activeId);
       element.classList.toggle("pin-hover", id === hoverId);
       element.classList.toggle("pin-changed", changed[id] === "moved"); // the stop that just moved
@@ -145,7 +182,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     map.setPaintProperty("routes-line", "line-opacity", strongIfFocused(0.95, 0, 0.6));
     map.setPaintProperty("routes-edge", "line-opacity", strongIfFocused(0.9, 0, 0.5));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, signature, focusDay, activeId, hoverId, Object.keys(changed).join()]);
+  }, [ready, signature, focusDay, activeId, hoverId, changedKey]);
 
   // ----- an idea being tried on the map -----
   // For each day, the planned stop closest to the idea and how long the trip is.
@@ -153,8 +190,8 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     const stops = day.stops.filter(located);
     if (stops.length === 0) return { day, stop: null };
     const stop = stops.reduce((best, card) => (distanceKm(trying, card) < distanceKm(trying, best) ? card : best));
-    const km = distanceKm(trying, stop);
-    return { day, stop, km, minutes: travelMinutes(trying, stop), walk: km < SETTINGS.walkUnderKm };
+    const leg = legBetween(trying, stop);
+    return { day, stop, km: leg.km, minutes: leg.minutes, mode: leg.mode };
   });
   const closest = reach.filter((r) => r.stop).sort((a, b) => a.km - b.km)[0] || null;
   const closestKey = closest ? `${closest.day.index}:${closest.stop.id}` : "";
@@ -259,7 +296,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
             <strong>{trying.name}</strong>
             <span>
               {closest
-                ? `Not in the plan yet. Closest to ${closest.stop.name} on ${weekday(closest.day)}: ${formatSpan(closest.minutes)} ${closest.walk ? "walk" : "by train"}.`
+                ? `Not in the plan yet. Closest to ${closest.stop.name} on ${weekday(closest.day)}: ${legText(closest.minutes, closest.mode)}.`
                 : "Not in the plan yet."}
             </span>
           </div>

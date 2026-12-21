@@ -1,9 +1,12 @@
-// The home page: start a trip, or open the demo trip.
+// The home page: start a trip, open the demo trip, or (for an organizer who
+// wants all their trips on one page) sign in. Friends never need an account.
 
+import Link from "next/link";
 import DemoButton from "@/components/DemoButton";
 import StartTrip from "@/components/StartTrip";
 import PhotoFan from "@/components/PhotoFan";
-import { listCards } from "@/lib/db";
+import { getAccount } from "@/lib/auth";
+import { listIdeas } from "@/lib/db";
 
 export const dynamic = "force-dynamic"; // the photos come from the demo trip as it is now
 
@@ -11,7 +14,7 @@ export const dynamic = "force-dynamic"; // the photos come from the demo trip as
 // If the demo trip is not there, the page simply has no photos.
 async function demoPhotos() {
   try {
-    const cards = await listCards("tokyo");
+    const cards = await listIdeas("tokyo");
     return cards.sort((a, b) => b.likes.length - a.likes.length);
   } catch {
     return [];
@@ -19,13 +22,23 @@ async function demoPhotos() {
 }
 
 export default async function Home() {
-  const photos = await demoPhotos();
+  const [photos, account] = await Promise.all([demoPhotos(), getAccount()]);
   return (
     <div className="home grain">
       <div className="home-in">
       <header className="home-top">
         <span className="wordmark"><img src="/logo.png" alt="" width="32" height="32" /><span>plan-it</span></span>
-        <DemoButton />
+        <nav className="auth-links" aria-label="Account">
+          <span className="auth-demo"><DemoButton /></span>
+          {account ? (
+            <Link className="btn-quiet auth-main-link" href="/trips">Your trips</Link>
+          ) : (
+            <>
+              <Link className="auth-text-link" href="/signin">Sign in</Link>
+              <Link className="btn-quiet auth-main-link" href="/signin?mode=signup">Create account</Link>
+            </>
+          )}
+        </nav>
       </header>
       <main className="home-main">
         <section className="home-pitch">
@@ -40,12 +53,17 @@ export default async function Home() {
             <li><b>Vote</b> Friends swipe on their phones, no account needed.</li>
             <li><b>Plan</b> The most liked ideas become a day-by-day itinerary.</li>
           </ol>
+          {/* On a phone the demo button sits here, where there is room for it. */}
+          <div className="auth-demo-phone"><DemoButton /></div>
           <PhotoFan cards={photos} />
         </section>
         <section className="home-form" aria-label="Start a trip">
           <StartTrip />
         </section>
       </main>
+      <footer className="home-foot">
+        <Link href="/privacy">Privacy</Link>
+      </footer>
       </div>
     </div>
   );
