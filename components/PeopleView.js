@@ -13,6 +13,7 @@
 //   activity  what each member has done (see lib/people.js)
 //   you       { account, ownsTrip }: who is signed in on this browser
 
+import { copyText } from "@/lib/copy";
 import Link from "next/link";
 import { useState } from "react";
 import { FEEDBACK_ANSWERS, FEEDBACK_LABELS, feedbackTally, organizerOf } from "@/lib/cards";
@@ -79,14 +80,10 @@ export default function PeopleView({ trip, ideas, allCards, messages, activity, 
   const enjoyed = allCards.filter((card) => Object.keys(card.feedback || {}).length > 0);
 
   async function copyNudge(name, text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(name);
-      setTimeout(() => setCopied(""), 2000);
-    } catch {
-      // The browser would not copy: show the words so they can be copied by hand.
-      window.prompt("Copy this reminder:", text);
-    }
+    // (If the browser will not copy, the words are shown to be copied by hand.)
+    if (!(await copyText(text, "Copy this reminder:"))) return;
+    setCopied(name);
+    setTimeout(() => setCopied(""), 2000);
   }
 
   // "Save to my trips": puts this trip on the signed-in account.

@@ -6,6 +6,8 @@ import { getAccount } from "@/lib/auth";
 import { createTrip, touchActivity } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
 
+const MOST_DAYS = 60; // longer than this is nearly always a mistyped year
+
 export async function POST(request) {
   const body = await readBody(request);
   const name = String(body.name || "").trim().slice(0, 80);
@@ -17,6 +19,7 @@ export async function POST(request) {
   if (!name || !destination) return problem("Give the trip a name and a destination.");
   if (!isDate(body.startDate) || !isDate(body.endDate)) return problem("Pick the trip's start and end dates.");
   if (body.endDate < body.startDate) return problem("The end date is before the start date.");
+  if ((Date.parse(body.endDate) - Date.parse(body.startDate)) / 86_400_000 >= MOST_DAYS) return problem(`A trip can be up to ${MOST_DAYS} days long. Check the dates.`);
   if (uniqueMembers.length === 0) return problem("Add at least one person.");
 
   const account = await getAccount();

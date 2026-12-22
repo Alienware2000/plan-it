@@ -192,6 +192,7 @@ app/                      pages and server routes (Next.js)
   api/                    everything the browser, or an outside tool, can call
 components/               the interface
   StartTrip.js            the home page panel that starts a trip
+  RecentTrips.js          "Back to": the trips opened on this device, on the home page
   ChatImport.js           reading a WhatsApp export and importing it with progress
   UpdateFromChat.js       adding only the new messages from a newer export
   TripApp.js              the trip page: loads the trip and switches views
@@ -223,6 +224,7 @@ lib/                      logic with no interface
   google.js               "Continue with Google" (optional)
   places.js               Google Places lookups (optional)
   photos.js, photo-pick.js  finding a photo and letting Claude choose it
+  recent.js, copy.js      in the browser: the trips opened on this device, copying a link
   whatsapp.js             reading WhatsApp's export format (iPhone and Android)
   db.js                   every database read and write
 scripts/seed.mjs          the Tokyo demo trip and the demo organizer account

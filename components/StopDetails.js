@@ -31,7 +31,7 @@ import {
 import { dayColor } from "@/lib/itinerary";
 import { listNames } from "@/lib/people";
 import { timeValue } from "./EventForm";
-import { BedIcon, CalendarIcon, ClockIcon, CloseIcon, CopyIcon, EditIcon, LinkIcon, LockIcon, PeopleIcon, PinIcon, PlaneIcon, TrashIcon, UnlockIcon } from "./Icons";
+import { BedIcon, CalendarIcon, ClockIcon, CloseIcon, CopyIcon, EditIcon, LinkIcon, LockIcon, PeopleIcon, PinIcon, PlaneIcon, TagIcon, TrashIcon, UnlockIcon } from "./Icons";
 import { Avatar } from "./People";
 
 const LENGTHS = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 420, 480];
@@ -190,7 +190,7 @@ export default function StopDetails({ card, trip, days, me, canEdit, conflicts =
             {card.address && <div><dt><PinIcon size={16} /><span>Address</span></dt><dd>{card.address}</dd></div>}
             {(card.budget || hours) && (
               <div>
-                <dt><ClockIcon size={16} /><span>Price and hours</span></dt>
+                <dt>{card.budget ? <TagIcon size={16} /> : <ClockIcon size={16} />}<span>Price and hours</span></dt>
                 <dd>{[card.budget && (card.budget === "free" ? "Free" : `Price ${card.budget}`), hours && (hours === "Closed" ? "Closed that day" : `Open ${hours}`)].filter(Boolean).join(" · ")}</dd>
               </div>
             )}

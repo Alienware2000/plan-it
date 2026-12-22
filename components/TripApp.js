@@ -22,6 +22,8 @@ import TripLink from "./TripLink";
 import UpdateFromChat from "./UpdateFromChat";
 import PlanView from "./PlanView";
 import VoteDeck from "./VoteDeck";
+import { copyText } from "@/lib/copy";
+import { forgetTrip, rememberTrip } from "@/lib/recent";
 
 const REFRESH_EVERY_MS = 2500;
 const SEEN_EVERY_MS = 30000;   // how often this browser says "still here" (see the seen route)
@@ -111,6 +113,13 @@ export default function TripApp({ tripId, checkoutUrl }) {
     }, REFRESH_EVERY_MS);
     return () => clearInterval(timer);
   }, [refresh]);
+
+  // Remember this trip on this device, so the home page can lead back to it.
+  const tripName = data?.trip.name;
+  useEffect(() => {
+    if (missing) forgetTrip(tripId);
+    else if (tripName) rememberTrip({ id: tripId, name: tripName });
+  }, [missing, tripId, tripName]);
 
   // Remember who is using this browser, and which view the link points to.
   // (This can only be read once the page is in the browser, hence the effect.)
@@ -284,7 +293,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
   }
 
   async function copyInvite() {
-    await navigator.clipboard.writeText(`${window.location.origin}/t/${tripId}`);
+    if (!(await copyText(`${window.location.origin}/t/${tripId}`))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
@@ -561,11 +570,11 @@ export default function TripApp({ tripId, checkoutUrl }) {
         </aside>
 
         <main className="voting">
-          <VoteDeck trip={trip} cards={cards} me={me} onVote={vote} onDone={() => go("ideas")} />
+          <VoteDeck trip={trip} cards={cards} me={me} onVote={vote} onDone={() => go("ideas")} onAdd={() => go("chat")} />
         </main>
 
         <main className="planning">
-          <PlanView trip={trip} cards={allCards} messages={messages} activity={activity} me={me} checkoutUrl={checkoutUrl} onChanged={refresh} onOpenVote={() => go("vote")} />
+          <PlanView trip={trip} cards={allCards} messages={messages} activity={activity} me={me} checkoutUrl={checkoutUrl} onChanged={refresh} onOpenVote={() => go("vote")} onAddIdea={() => go("chat")} />
         </main>
 
         {isOrganizer && (

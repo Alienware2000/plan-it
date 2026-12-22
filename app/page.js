@@ -4,6 +4,7 @@
 import Link from "next/link";
 import DemoButton from "@/components/DemoButton";
 import StartTrip from "@/components/StartTrip";
+import RecentTrips from "@/components/RecentTrips";
 import PhotoFan from "@/components/PhotoFan";
 import { getAccount } from "@/lib/auth";
 import { listIdeas } from "@/lib/db";
@@ -40,6 +41,7 @@ export default async function Home() {
           )}
         </nav>
       </header>
+      <RecentTrips />
       <main className="home-main">
         <section className="home-pitch">
           <p className="tagline">Take the trip out of the groupchat</p>
@@ -48,17 +50,22 @@ export default async function Home() {
             Friends send places, links and screenshots. Each one becomes a card,
             the group votes, and PLAN-IT drafts days you can actually pull off.
           </p>
+          {/* On a phone the form is further down the page, so these two lead to it and to the demo. */}
+          <div className="auth-demo-phone">
+            <a className="btn home-start" href="#start">Start a trip</a>
+            <DemoButton />
+            <p>No account needed.</p>
+          </div>
           <ol className="home-steps">
             <li><b>Collect</b> Every idea lands in one Activity Bank.</li>
             <li><b>Vote</b> Friends swipe on their phones, no account needed.</li>
             <li><b>Plan</b> The most liked ideas become a day-by-day itinerary.</li>
           </ol>
-          {/* On a phone the demo button sits here, where there is room for it. */}
-          <div className="auth-demo-phone"><DemoButton /></div>
           <PhotoFan cards={photos} />
         </section>
-        <section className="home-form" aria-label="Start a trip">
+        <section className="home-form" id="start" aria-label="Start a trip">
           <StartTrip />
+          {!account && <p className="home-noaccount">No account needed. Sign in only if you want your trips on every device.</p>}
         </section>
       </main>
       <footer className="home-foot">

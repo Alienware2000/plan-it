@@ -5,6 +5,7 @@ import "./styles/plan.css";    // the plan: calendar, stop details, travel chips
 import "./styles/people.css";  // sign in, "Your trips", the People view, the group chat, phone layout
 import "./styles/export.css";  // the Export menu, PDF and video
 import "./styles/privacy.css"; // the privacy page and the links to it
+import "./styles/polish.css";  // finishing touches: menus, home page buttons, lined-up rows
 
 // The brand's three typefaces: League Spartan for the logo and big headings,
 // DM Sans for everything else, Zilla Slab for the tagline and small labels.

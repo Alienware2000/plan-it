@@ -55,8 +55,9 @@ export default function PrivacyPage() {
             <h2>Cookies</h2>
             <p>
               One cookie keeps an organizer signed in. Your browser also remembers
-              the name you chose in each trip. There is no tracking and no
-              advertising cookies.
+              the name you chose in each trip and the last few trips you opened,
+              so the home page can lead you back to them. That list stays on
+              your device. There is no tracking and no advertising cookies.
             </p>
 
             <h2>Who can see a trip</h2>

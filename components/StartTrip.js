@@ -167,7 +167,8 @@ export default function StartTrip() {
         <input type="file" accept=".txt,.zip,text/plain,application/zip" onChange={(e) => { pickFile(e.target.files[0]); e.target.value = ""; }} />
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button type="button" className="btn-text" onClick={() => { setStep("empty"); setError(""); }}>Start an empty trip</button>
+      <p className="start-or"><span>or</span></p>
+      <button type="button" className="btn-quiet btn-big" onClick={() => { setStep("empty"); setError(""); }}>Start an empty trip</button>
     </div>
   );
 }

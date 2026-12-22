@@ -4,6 +4,7 @@
 // Shown on the "Your trip is ready" screen and in the Invite friends sheet.
 
 import { useState } from "react";
+import { copyText } from "@/lib/copy";
 import { CheckIcon, LinkIcon } from "./Icons";
 
 export default function TripLink({ tripId }) {
@@ -11,7 +12,7 @@ export default function TripLink({ tripId }) {
   const link = typeof window === "undefined" ? `/t/${tripId}` : `${window.location.origin}/t/${tripId}`;
 
   async function copy() {
-    await navigator.clipboard.writeText(link);
+    if (!(await copyText(link))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }

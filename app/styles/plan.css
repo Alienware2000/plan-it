@@ -53,9 +53,9 @@
 .stop-detail-from { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* The row of things to do: a small picture over a word, like Google Calendar's. */
-.stop-detail-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 8px; }
+.stop-detail-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); gap: 6px; }
 .stop-detail-actions button {
-  display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 60px; padding: 8px 4px;
+  display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 60px; padding: 8px 1px;
   border-radius: 14px; background: var(--sunk); font-size: 12px; line-height: 14px; font-weight: 600; text-align: center;
   transition: transform 140ms var(--ease-out);
 }

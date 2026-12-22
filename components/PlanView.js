@@ -14,6 +14,7 @@
 // (the place is closed then, or the stop is a locked reservation), and the
 // reason is always shown.
 
+import { copyText } from "@/lib/copy";
 import { useEffect, useState } from "react";
 import { formatSpan, formatTime, isIdea, organizerOf } from "@/lib/cards";
 import { countDays, daysFromCards, findConflicts, isFixed } from "@/lib/itinerary";
@@ -37,7 +38,7 @@ const SHOW_PRICING = false;
 // stays, flights and duplicates that only live on the plan.
 // `messages` (the group chat) and `activity` (who has seen what) come along
 // for the parts of the plan that need them.
-export default function PlanView({ trip, cards, messages = [], activity = {}, me, checkoutUrl, onChanged, onOpenVote }) {
+export default function PlanView({ trip, cards, messages = [], activity = {}, me, checkoutUrl, onChanged, onOpenVote, onAddIdea }) {
   // The organizer builds and changes the plan. Everyone else only looks at it.
   const organizer = organizerOf(trip);
   const canEdit = me === organizer;
@@ -352,7 +353,7 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
   }
 
   async function copyShareLink() {
-    await navigator.clipboard.writeText(`${window.location.origin}/s/${trip.share_id}`);
+    if (!(await copyText(`${window.location.origin}/s/${trip.share_id}`))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
@@ -394,10 +395,16 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
           PLAN-IT takes the ideas the group liked most, puts places that are near each other
           on the same day, and times each day around opening hours and travel.
         </p>
-        <p className="plan-count">
-          {liked} of {ideas.length} ideas have at least one like, across {countDays(trip)} {countDays(trip) === 1 ? "day" : "days"}.
-        </p>
-        <p className="plan-count">{whoVoted}</p>
+        {ideas.length === 0 ? (
+          <p className="plan-count">There are no ideas yet. Add some places and like a few, then make the plan.</p>
+        ) : (
+          <>
+            <p className="plan-count">
+              {liked} of {ideas.length} {ideas.length === 1 ? "idea has" : "ideas have"} at least one like, across {countDays(trip)} {countDays(trip) === 1 ? "day" : "days"}.
+            </p>
+            <p className="plan-count">{whoVoted}</p>
+          </>
+        )}
         {/* The stay, flights and reservations that are already set. The plan is built around them. */}
         {fixed.length > 0 && (
           <div className="event-fixed">
@@ -435,7 +442,9 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
             {liked > 0 && waitingOn.length > 0 && (
               <p className="plan-later">You can make the plan now and rebuild when more votes come in.</p>
             )}
-            {liked === 0 && <button className="btn-text" onClick={onOpenVote}>Vote on ideas first</button>}
+            {liked === 0 && (ideas.length === 0
+              ? <button className="btn-text" onClick={onAddIdea}>Add ideas first</button>
+              : <button className="btn-text" onClick={onOpenVote}>Vote on ideas first</button>)}
             {adding && (
               <EventForm trip={trip} days={daysFromCards(trip, cards)} stays={cards.filter((card) => card.kind === "stay")}
                 onClose={() => setAdding(false)}

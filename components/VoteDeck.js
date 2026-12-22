@@ -15,7 +15,7 @@ const SWIPE_SHARE = 0.3;   // a card dragged past this share of its width counts
 const FLICK_SPEED = 0.6;   // so does a fast flick, in pixels per millisecond
 const MAX_TILT = 12;       // degrees
 
-export default function VoteDeck({ trip, cards, me, onVote, onDone }) {
+export default function VoteDeck({ trip, cards, me, onVote, onDone, onAdd }) {
   const [drag, setDrag] = useState(0);
   const [leaving, setLeaving] = useState(null); // "like" or "skip" while the card flies off
   const [lastVoted, setLastVoted] = useState(null);
@@ -71,8 +71,8 @@ export default function VoteDeck({ trip, cards, me, onVote, onDone }) {
     return (
       <div className="deck-done">
         <h2>Nothing to vote on yet</h2>
-        <p>Send the first idea in the group chat and it will show up here.</p>
-        <button className="btn" onClick={onDone}>Open the Activity Bank</button>
+        <p>Add the first place and it will show up here.</p>
+        <button className="btn" onClick={onAdd}>Add an idea</button>
       </div>
     );
   }

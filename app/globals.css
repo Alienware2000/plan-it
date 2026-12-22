@@ -314,7 +314,7 @@ button:disabled { cursor: default; }
 .wanted-item .wanted-text { padding-right: 72px; pointer-events: none; }
 .wanted-item .photo { position: absolute; inset: 0; }
 .wanted-item .photo-credit { display: none; }
-.wanted-text { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 2px; padding: 40px 16px 14px; background: linear-gradient(transparent, rgba(26, 26, 26, 0.72)); }
+.wanted-text { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 2px; padding: 64px 16px 14px; background: linear-gradient(transparent, rgba(26, 26, 26, 0.6) 45%, rgba(26, 26, 26, 0.85)); }
 .wanted-text strong { font-family: var(--display); font-weight: 700; font-size: 24px; line-height: 28px; letter-spacing: -0.01em; }
 .wanted-text span { font-size: 13px; line-height: 16px; font-weight: 600; }
 
