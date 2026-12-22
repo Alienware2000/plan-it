@@ -19,7 +19,7 @@
 //   suggestions  the open suggestions about this stop that this person may see
 //   plan         what can be done, each a function returning a Promise of ""
 //                or the reason it was refused (missing ones are not offered):
-//                refresh (loads the trip again), place, duplicate, remove, edit, feedback, suggestAt, approve, decline
+//                refresh (loads the trip again), going (I am or am not going), place, duplicate, remove, edit, feedback, suggestAt, approve, decline
 //   onEdit       opens the full edit form
 //   onClose      closes the card
 
@@ -34,6 +34,7 @@ import { timeValue } from "./EventForm";
 import { BedIcon, CalendarIcon, ClockIcon, CloseIcon, CopyIcon, EditIcon, LinkIcon, LockIcon, PeopleIcon, PinIcon, PlaneIcon, TagIcon, TrashIcon, UnlockIcon } from "./Icons";
 import LocateForm from "./LocateForm";
 import { Avatar } from "./People";
+import { useEscape } from "@/lib/use-escape";
 
 const LENGTHS = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 420, 480];
 
@@ -112,6 +113,7 @@ function WhenForm({ days, card, withLength, timeOptional, label, busyLabel, onSu
 }
 
 export default function StopDetails({ card, trip, days, me, canEdit, conflicts = [], suggestions = [], plan = {}, onEdit, onClose }) {
+  useEscape(onClose);
   const [mode, setMode] = useState(null);   // null, "move", "duplicate", "suggest" or "remove"
   const [busy, setBusy] = useState("");     // the button that is working right now
   const [error, setError] = useState("");
@@ -124,6 +126,7 @@ export default function StopDetails({ card, trip, days, me, canEdit, conflicts =
   // (11 PM to 1 AM) is still one evening, not "1 night".
   const overNights = planned && end.dayIndex > card.day_index && (card.kind === "stay" || card.duration_min >= 1440);
   const guests = guestsOf(card, trip);
+  const goingToo = guests.includes(me);
   const mine = card.feedback?.[me] || null;
   const tally = feedbackTally(card.feedback);
   const myConflicts = conflicts.filter((conflict) => conflict.ids.includes(card.id));
@@ -188,7 +191,9 @@ export default function StopDetails({ card, trip, days, me, canEdit, conflicts =
           ))}
 
           <dl className="stop-detail-facts">
-            {card.address && <div><dt><PinIcon size={16} /><span>Address</span></dt><dd>{card.address}</dd></div>}
+            {card.flight?.from && <div><dt><PlaneIcon size={16} /><span>From</span></dt><dd>From {card.flight.from.name}{card.flight.from.code && ` (${card.flight.from.code})`}</dd></div>}
+            {card.flight?.to && <div><dt><PinIcon size={16} /><span>To</span></dt><dd>To {card.flight.to.name}{card.flight.to.code && ` (${card.flight.to.code})`}</dd></div>}
+            {!card.flight && card.address && <div><dt><PinIcon size={16} /><span>Address</span></dt><dd>{card.address}</dd></div>}
             {(card.budget || hours) && (
               <div>
                 <dt>{card.budget ? <TagIcon size={16} /> : <ClockIcon size={16} />}<span>Price and hours</span></dt>
@@ -200,6 +205,11 @@ export default function StopDetails({ card, trip, days, me, canEdit, conflicts =
               <dd className="stop-detail-guests">
                 <span>{guests.map((person) => <Avatar key={person} members={trip.members} name={person} size={24} />)}</span>
                 {guests.length === trip.members.length ? "Everyone" : listNames(guests)}
+                {planned && me && plan.going && (
+                  <button type="button" className="btn-text going" disabled={busy !== ""} onClick={() => run("going", () => plan.going(card, !goingToo), goingToo && !canEdit)}>
+                    {goingToo ? "I am not going" : "I am going"}
+                  </button>
+                )}
               </dd>
             </div>
             {card.attachment_link && (

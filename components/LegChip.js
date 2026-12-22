@@ -5,7 +5,8 @@
 // For the organizer it is a button. Tapping it opens a small list of the four
 // ways to get there (walk, transit, drive, bike) with an estimated time each.
 // Picking one changes that leg; the plan then re-times the stops after it.
-// Everyone else just sees the chip.
+// For everyone, the same list says where the journey starts and ends and which
+// transit stops to use (see Journey).
 //
 // The times are estimates worked out from the distance (lib/travel.js). No
 // maps service is asked, so nothing here costs money.
@@ -18,10 +19,11 @@
 //   tight      true where there is little room (a short gap on the calendar):
 //              the chip is then just the picture and the minutes
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { legBetween, legText, travelOptions } from "@/lib/travel";
 import { BikeIcon, CarIcon, CheckIcon, TransitIcon, WalkIcon } from "./Icons";
+import Journey from "./Journey";
 
 const MODE_ICONS = { walk: WalkIcon, transit: TransitIcon, drive: CarIcon, bike: BikeIcon };
 
@@ -34,6 +36,8 @@ export function ModeIcon({ mode, size = 14 }) {
 export default function LegChip({ from, to, legs, minutes, onPick, spare = "", tight = false }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(null);   // the mode being saved right now
+  const [sized, setSized] = useState(0);        // goes up when the list has grown, so it is placed again
+  const grew = useCallback(() => setSized((n) => n + 1), []);
   const chip = useRef(null);
   const list = useRef(null);
 
@@ -71,14 +75,17 @@ export default function LegChip({ from, to, legs, minutes, onPick, spare = "", t
     if (below + height > screenHeight - 8) top = above >= 8 ? above : Math.max(8, screenHeight - height - 8);
     list.current.style.left = `${left}px`;
     list.current.style.top = `${top}px`;
-  }, [open]);
+  }, [open, sized]);
 
-  // A tap anywhere else, Escape, or scrolling the page closes the list.
+  // A tap anywhere else, Escape, or scrolling away closes the list. A small
+  // shift of the page (a message above it disappears) only moves it along.
   useEffect(() => {
     if (!open) return;
+    const openedAt = chip.current?.getBoundingClientRect().top ?? 0;
     const close = (event) => {
       if (event.type === "keydown" && event.key !== "Escape") return;
       if (event.type === "pointerdown" && (list.current?.contains(event.target) || chip.current?.contains(event.target))) return;
+      if (event.type === "scroll" && chip.current && Math.abs(chip.current.getBoundingClientRect().top - openedAt) < 80) return grew();
       setOpen(false);
     };
     document.addEventListener("pointerdown", close);
@@ -89,7 +96,7 @@ export default function LegChip({ from, to, legs, minutes, onPick, spare = "", t
       document.removeEventListener("keydown", close);
       window.removeEventListener("scroll", close);
     };
-  }, [open]);
+  }, [open, grew]);
 
   async function pick(mode) {
     setSaving(mode);
@@ -98,7 +105,7 @@ export default function LegChip({ from, to, legs, minutes, onPick, spare = "", t
     setOpen(false);
   }
 
-  if (!canPick) {
+  if (options.length === 0) {
     return (
       <span className={tight ? "leg-chip leg-chip-plain leg-chip-tight" : "leg-chip leg-chip-plain"} title={tight ? words : undefined}>
         {label}
@@ -114,7 +121,7 @@ export default function LegChip({ from, to, legs, minutes, onPick, spare = "", t
         className={["leg-chip", leg.chosen && "leg-chip-chosen", tight && "leg-chip-tight", open && "on"].filter(Boolean).join(" ")}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${words} from ${from.name} to ${to.name}. Change how you get there.`}
+        aria-label={`${words} from ${from.name} to ${to.name}. ${canPick ? "Change how you get there, or see the stops." : "See the stops."}`}
         draggable={false}
         onClick={toggle}
       >
@@ -122,8 +129,8 @@ export default function LegChip({ from, to, legs, minutes, onPick, spare = "", t
       </button>
       {open && createPortal(
         <div className="leg-menu" ref={list} role="menu" aria-label={`How to get from ${from.name} to ${to.name}`}>
-          <p className="leg-menu-title">To {to.name}</p>
-          {options.map((option) => (
+          {canPick && <p className="leg-menu-title">How do you get there?</p>}
+          {canPick && options.map((option) => (
             <button key={option.mode} type="button" role="menuitemradio" aria-checked={option.selected} className={option.selected ? "on" : ""} disabled={saving !== null} onClick={() => pick(option.mode)}>
               <ModeIcon mode={option.mode} size={18} />
               <b>{option.label}</b>
@@ -132,7 +139,8 @@ export default function LegChip({ from, to, legs, minutes, onPick, spare = "", t
               {option.selected && <CheckIcon size={16} />}
             </button>
           ))}
-          <p className="leg-menu-note">Estimates from the distance. Stops after this one that are not locked are re-timed.</p>
+          {canPick && <p className="leg-menu-note">Estimates from the distance. Stops after this one that are not locked are re-timed.</p>}
+          <Journey from={from} to={to} mode={leg.mode} onSize={grew} />
         </div>,
         document.body
       )}

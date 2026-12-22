@@ -7,8 +7,11 @@
 // they never show up in the Activity Bank or the vote deck.
 //
 // Editing: the same form, filled in. For an idea the group voted on, the
-// name and place stay as they are; its time, visit length, description,
-// guests, link and "This is a reservation" can change.
+// name stays as it is; its time, visit length, address, description, guests,
+// link and "This is a reservation" can change.
+//
+// A flight or train has two places, where it leaves and where it arrives. A
+// flight number fills them in (the times are typed from the ticket).
 //
 //   trip    the trip (members, dates)
 //   days    the plan's days, for the day menus
@@ -18,10 +21,11 @@
 //   onSave  (body) => Promise of "" when saved, or the reason it was refused
 //   onClose () => void
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { KIND_LABELS, isPlanOnly, spanMinutes, timeToMinutes } from "@/lib/cards";
 import { BedIcon, CalendarIcon, CloseIcon, LockIcon, PlaneIcon } from "./Icons";
 import { Avatar } from "./People";
+import { useEscape } from "@/lib/use-escape";
 
 const KIND_ICONS = { event: CalendarIcon, stay: BedIcon, flight: PlaneIcon };
 
@@ -44,6 +48,7 @@ export default function EventForm({ trip, days, card = null, start = null, stays
   const firstLength = card?.duration_min ?? 60;
   const firstEnd = firstStart + firstLength;
 
+  useEscape(onClose);
   const [kind, setKind] = useState(card?.kind && card.kind !== "idea" ? card.kind : "event");
   const [name, setName] = useState(card?.name || "");
   const [dayIndex, setDayIndex] = useState(firstDay);
@@ -52,6 +57,13 @@ export default function EventForm({ trip, days, card = null, start = null, stays
   const [until, setUntil] = useState(timeValue(firstEnd));
   const [location, setLocation] = useState(card?.address || "");
   const [point, setPoint] = useState(null);   // { lat, lng, area } when the place was copied from the trip's stay
+  // The two ends of a flight or train: { name, code, city, lat, lng }, or just { name } when typed.
+  const [leaves, setLeaves] = useState(card?.flight?.from || { name: (card?.kind === "flight" && card.address) || "" });
+  const [lands, setLands] = useState(card?.flight?.to || { name: "" });
+  const [number, setNumber] = useState(card?.flight?.number || "");
+  const [airline, setAirline] = useState(card?.flight?.airline || "");
+  const [finding, setFinding] = useState(false);
+  const [found, setFound] = useState("");     // what the flight number turned out to be, or why not
   const [guests, setGuests] = useState(Array.isArray(card?.guests) && card.guests.length > 0 ? card.guests : trip.members);
   const [notes, setNotes] = useState(card?.notes || "");
   const [link, setLink] = useState(card?.attachment_link || "");
@@ -59,7 +71,9 @@ export default function EventForm({ trip, days, card = null, start = null, stays
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const autoName = useRef("");   // the title the flight number wrote, so a second one may replace it
   const isStay = own && kind === "stay";
+  const isFlight = own && kind === "flight";
   // The trip's other stays, offered as a shortcut when adding or editing a stay.
   const knownStays = stays.filter((stay) => stay.id !== card?.id);
 
@@ -94,6 +108,31 @@ export default function EventForm({ trip, days, card = null, start = null, stays
     if (stay.attachment_link) setLink(stay.attachment_link);
   }
 
+  // Fills in both airports from the flight number.
+  async function findFlight() {
+    if (!number.trim()) return setFound("Type the flight number first, like BA117.");
+    setFinding(true);
+    setFound("");
+    try {
+      const response = await fetch(`/api/trips/${trip.id}/flight?number=${encodeURIComponent(number.trim())}`);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      const { flight } = result;
+      setNumber(flight.number);
+      setAirline(flight.airline);
+      setLeaves(flight.from);
+      setLands(flight.to);
+      if (!name.trim() || name === autoName.current) {
+        autoName.current = `${flight.number} ${flight.from.city || flight.from.code} to ${flight.to.city || flight.to.code}`;
+        setName(autoName.current);
+      }
+      setFound(`${flight.airline || "Flight"} ${flight.number}. Now add the times from your ticket.`);
+    } catch (problem) {
+      setFound(problem.message === "Failed to fetch" ? "No connection. Check the internet and try again." : problem.message);
+    }
+    setFinding(false);
+  }
+
   function toggleGuest(person) {
     setGuests(guests.includes(person) ? guests.filter((g) => g !== person) : [...guests, person]);
   }
@@ -114,6 +153,12 @@ export default function EventForm({ trip, days, card = null, start = null, stays
     if (own) Object.assign(body, { kind, name: name.trim(), location: location.trim() });
     // Coordinates copied from the trip's stay save a lookup, as long as the words were not changed after.
     if (own && point) Object.assign(body, { lat: point.lat, lng: point.lng, area: point.area });
+    if (isFlight) {
+      delete body.location;
+      body.flight = { number, airline, from: leaves, to: lands };
+    }
+    // An idea keeps its name, but its address can be put right.
+    if (editing && !isPlanOnly(card) && location.trim() !== (card.address || "")) body.location = location.trim();
     if (editing) body.cardId = card.id;
 
     setSaving(true);
@@ -156,6 +201,18 @@ export default function EventForm({ trip, days, card = null, start = null, stays
               </div>
             )}
 
+            {isFlight && (
+              <div className="event-flight">
+                <label className="event-field">
+                  <span>Flight number <em>optional</em></span>
+                  <input type="text" value={number} onChange={(e) => setNumber(e.target.value)} maxLength={10} placeholder="BA117" autoCapitalize="characters" autoCorrect="off"
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findFlight(); } }} />
+                </label>
+                <button type="button" className="btn-quiet" onClick={findFlight} disabled={finding}>{finding ? "Looking" : "Fill in the airports"}</button>
+                {found && <small role="status">{found}</small>}
+              </div>
+            )}
+
             <label className="event-field">
               <span>Title</span>
               <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required
@@ -189,12 +246,24 @@ export default function EventForm({ trip, days, card = null, start = null, stays
           </label>
         </div>
 
-        {own && (
+        {isFlight && (
+          <div className="event-ends">
+            {[["From", leaves, setLeaves, "LGA, or Euston station"], ["To", lands, setLands, "YYZ, or Gare du Nord"]].map(([label, place, setPlace, hint]) => (
+              <label key={label} className="event-field">
+                <span>{label}</span>
+                <input type="text" value={place.name} onChange={(e) => setPlace({ name: e.target.value })} maxLength={120} placeholder={hint} />
+              </label>
+            ))}
+            <small>Both ends show on the map, joined by one block on the calendar. Use the local time at each end.</small>
+          </div>
+        )}
+
+        {!isFlight && (own || !isPlanOnly(card)) && (
           <label className="event-field">
-            <span>Location <em>optional</em></span>
+            <span>{own ? "Location" : "Address"} <em>optional</em></span>
             <input type="text" value={location} onChange={(e) => { setLocation(e.target.value); setPoint(null); }} maxLength={160}
-              placeholder={kind === "flight" ? "Haneda Airport" : "A place name or address"} />
-            <small>We look it up so it shows on the map.</small>
+              placeholder="Street and number, or a place name" />
+            <small>{own ? "We look it up so it shows on the map. Without one it is only on the calendar." : "Wrong place? Type or paste the right address and the pin moves there."}</small>
           </label>
         )}
 

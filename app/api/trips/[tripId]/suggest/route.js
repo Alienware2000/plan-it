@@ -15,7 +15,7 @@
 // startMin is when the stop would start that day (null for "take it out").
 
 import { formatTime, organizerOf } from "@/lib/cards";
-import { getTrip, listCards, noteChange, saveSuggestions } from "@/lib/db";
+import { addSuggestion, dropSuggestions, getTrip, listCards, noteChange } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
 import { checkMember } from "@/lib/organizer";
 import { countDays, dayDate, moveCard, moveCardToTime } from "@/lib/itinerary";
@@ -35,7 +35,7 @@ export async function POST(request, { params }) {
   if (body.dismiss) {
     const gone = suggestions.find((s) => s.id === body.dismiss && (member === organizer || s.member === member));
     if (!gone) return json({ ok: true });
-    await saveSuggestions(tripId, suggestions.filter((s) => s !== gone));
+    await dropSuggestions(tripId, { id: gone.id });
     // Tell the other side: the member hears of a decline, the organizer of a withdrawal.
     await noteChange(tripId, member, gone.member === member ? `took back the suggestion to ${gone.text}` : `declined ${gone.member}'s suggestion to ${gone.text}`);
     return json({ ok: true });
@@ -49,7 +49,7 @@ export async function POST(request, { params }) {
     const cards = await listCards(tripId);
     const result = await applyMove(trip, cards, suggestion.cardId, suggestion.dayIndex, suggestion.timed ? suggestion.startMin : null);
     if (!result.ok) return problem(result.reason, 409);
-    await saveSuggestions(tripId, suggestions.filter((s) => s.id !== suggestion.id && !(result.deleted && s.cardId === suggestion.cardId)));
+    await dropSuggestions(tripId, { id: suggestion.id, cardId: result.deleted ? suggestion.cardId : null });
     await noteChange(tripId, member, `approved ${suggestion.member}'s suggestion to ${suggestion.text}`);
     return json({ ok: true, start: result.start });
   }
@@ -84,7 +84,6 @@ export async function POST(request, { params }) {
     text, at: new Date().toISOString(),
   };
   // One open suggestion per person per card: a new one replaces the old one.
-  const kept = suggestions.filter((s) => !(s.member === member && s.cardId === card.id)).slice(-19);
-  await saveSuggestions(tripId, [...kept, suggestion]);
+  await addSuggestion(tripId, suggestion);
   return json({ ok: true, suggestion });
 }

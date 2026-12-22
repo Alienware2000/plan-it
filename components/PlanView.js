@@ -14,8 +14,10 @@
 // (the place is closed then, or the stop is a locked reservation), and the
 // reason is always shown.
 
+import { useEscape } from "@/lib/use-escape";
 import { useEffect, useState } from "react";
 import { formatSpan, formatTime, isIdea, organizerOf } from "@/lib/cards";
+import { planFor } from "@/lib/going";
 import { countDays, daysFromCards, findConflicts, isFixed } from "@/lib/itinerary";
 import { listNames } from "@/lib/people";
 import { SHOW_DAY_EVENT, suggestionLine } from "@/lib/suggestions";
@@ -49,7 +51,9 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
   const [adding, setAdding] = useState(false); // the "Add event" form, before the first plan
   const [openId, setOpenId] = useState(null);  // before the first plan: the fixed stop whose details are open
   const [editing, setEditing] = useState(false); // ... and whether its edit form is open
+  const [everything, setEverything] = useState(false); // a friend looking at the stops they are not going to as well
   const [confirming, setConfirming] = useState(false); // the "Remake the plan from votes?" question
+  useEscape(() => setConfirming(false), confirming);
 
   async function generate() {
     const again = Boolean(trip.planned_at);
@@ -216,8 +220,11 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
 
   // Adds a custom event, a stay or a flight.
   async function create(body) {
-    const problem = await ask("stops", body);
-    if (!problem) say(`${body.name} is on the plan.`);
+    const { problem, result } = await askFor("stops", body);
+    if (!problem) {
+      const lost = result.located === false && Boolean(body.location || body.flight?.from.name || body.flight?.to.name);
+      say(lost ? `${body.name} is on the calendar, but not on the map: no address was found. Open it to add one.` : `${body.name} is on the plan.`, null, lost);
+    }
     return problem;
   }
 
@@ -233,6 +240,16 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
   async function remove(card) {
     const problem = await ask("stops", { cardId: card.id }, "DELETE");
     if (!problem) say(isIdea(card) ? `${card.name} is out of the plan.` : `${card.name} is deleted.`, isIdea(card) && !card.reserved ? undoFor(card) : null);
+    return problem;
+  }
+
+  // "I am not going" and "I am going", for the person looking.
+  async function going(card, yes) {
+    const problem = await ask("going", { cardId: card.id, going: yes });
+    if (!problem) {
+      say(yes ? `You are going to ${card.name}.` : `You are not going to ${card.name}.${canEdit ? "" : " It is off your plan. The others still see it."}`,
+        async () => { const again = await ask("going", { cardId: card.id, going: !yes }); say(again || `${card.name} is back the way it was.`); });
+    }
     return problem;
   }
 
@@ -298,8 +315,8 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
 
   // What this person may do to a stop. The details card offers what is here.
   let plan = {};
-  if (canEdit) plan = { refresh: onChanged, say, place, edit, create, duplicate, remove, setLeg, feedback, approve, decline };
-  else if (me) plan = { refresh: onChanged, say, feedback, suggestAt, decline };
+  if (canEdit) plan = { refresh: onChanged, say, place, edit, create, duplicate, remove, setLeg, feedback, going, approve, decline };
+  else if (me) plan = { refresh: onChanged, say, feedback, going, suggestAt, decline };
 
   // Moves a card to another day (dayIndex) or out of the plan (null).
   async function move(cardId, dayIndex) {
@@ -465,11 +482,14 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
     );
   }
 
-  const days = daysFromCards(trip, cards);
-  const bank = cards.filter((card) => card.status !== "scheduled");
-  const stopCount = cards.length - bank.length;
+  // Friends see the stops they are going to. The organizer runs the plan, so sees all of it.
+  const personal = canEdit || !me ? { cards, hidden: 0 } : planFor(me, trip, cards);
+  const shown = everything ? cards : personal.cards;
+  const days = daysFromCards(trip, shown);
+  const bank = shown.filter((card) => card.status !== "scheduled");
+  const stopCount = shown.length - bank.length;
   // The Export button (PDF, video, group chat). Everyone on the trip gets it.
-  const exportButton = <PlanExport trip={trip} cards={cards} days={days} me={me} canEdit={canEdit} onPosted={onChanged} />;
+  const exportButton = <PlanExport trip={trip} cards={shown} days={days} me={me} canEdit={canEdit} onPosted={onChanged} />;
 
   // What needs the organizer's eye: a clash on the plan, and suggestions waiting.
   const conflicts = findConflicts(days);
@@ -486,10 +506,16 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
           <p>
             {stopCount} {stopCount === 1 ? "stop" : "stops"} over {days.length} {days.length === 1 ? "day" : "days"}. Tap a stop for its details.{" "}
             {canEdit
-              ? "Drag it, or use Move, to change the plan. A stop with a lock is a reservation and stays put."
-              : `Want a change? Drag a stop to a new time, or press Suggest. ${organizer} is the organizer and decides.`}
+              ? "To change the plan, use Move, or drag a stop (on a phone, press and hold it on the calendar). A stop with a lock is a reservation and stays put."
+              : `Want a change? Press Suggest, or drag a stop to a new time (on a phone, press and hold it on the calendar). ${organizer} is the organizer and decides.`}
           </p>
           <p className="plan-voted">{whoVoted}{canEdit && waitingOn.length > 0 ? " Remake it when more votes come in." : ""}</p>
+          {personal.hidden > 0 && (
+            <p className="plan-mine">
+              {everything ? "This is everyone's plan." : `This is your plan. ${personal.hidden} ${personal.hidden === 1 ? "stop" : "stops"} you are not going to ${personal.hidden === 1 ? "is" : "are"} left out.`}{" "}
+              <button type="button" className="btn-text" onClick={() => setEverything(!everything)}>{everything ? "Show only mine" : "Show everyone's"}</button>
+            </p>
+          )}
           {change && <p className="plan-last">Last change: {change.member === me ? "you" : change.member} {toMe(change.text)}.</p>}
         </div>
         {canEdit ? (

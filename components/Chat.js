@@ -9,7 +9,8 @@ import { useEffect, useRef, useState, Fragment } from "react";
 import { findLinks, fullLink, linkSource } from "@/lib/links";
 import { listNames, seenBy } from "@/lib/people";
 import { CalendarIcon, CloseIcon, ImageIcon, ListIcon, SendIcon } from "./Icons";
-import { Avatar } from "./People";
+import LocateForm from "./LocateForm";
+import { Avatar, firstLetter } from "./People";
 
 // Shrinks a pasted or picked image so it is quick to send. It stays large
 // enough to read the small print in a phone screenshot.
@@ -44,6 +45,7 @@ const NO_CARD = {
   ask_elsewhere: (trip) => `That looks too far from ${trip.destination} for this trip, so it was not added.`,
 };
 
+const MOST_LINES = 12; // how many places from a pasted list are read in one go
 const MOST_IMAGES = 6; // how many screenshots can be sent in one go
 
 // Shows message text with each link shortened to where it points, e.g. "TikTok link".
@@ -135,6 +137,15 @@ function seenText(names, others, me, mine) {
 // `activity` is the trip's record of who has seen what (see lib/people.js);
 // it is what the "Seen by" lines are made from.
 export default function Chat({ trip, cards, messages, activity = {}, me, open, onSent, onOpenCard, onImport }) {
+  // Cards whose "no address" warning this person has put away.
+  const [skipped, setSkipped] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(`plan-it:${trip.id}:no-address`)) || []; } catch { return []; }
+  });
+  function skip(cardId) {
+    const list = [...skipped, cardId];
+    setSkipped(list);
+    try { localStorage.setItem(`plan-it:${trip.id}:no-address`, JSON.stringify(list)); } catch { /* private window: it is only remembered until the page closes */ }
+  }
   const [text, setText] = useState("");
   const [images, setImages] = useState([]);
   const [bulk, setBulk] = useState(false);
@@ -160,9 +171,8 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
   // Keep the newest message in view, also when the chat tab is opened on a phone.
   // (The "Seen by" line under the last message counts too, so it is not cut off.)
   const lastKey = shown.length ? `${shown.length}:${shown[shown.length - 1].status}:${seenLines[seenLines.length - 1]}` : "";
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [lastKey, open]);
+  const toBottom = () => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); };
+  useEffect(toBottom, [lastKey, open]);
 
   async function attach(fileList) {
     const files = [...fileList];
@@ -199,6 +209,12 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
     setImages([]);
     setError("");
     setBulk(false);
+    // A long list goes out in parts, so each part is read in good time.
+    const lines = body.split("\n").filter((line) => line.trim());
+    if (wasBulk && pictures.length === 0 && lines.length > MOST_LINES) {
+      for (let i = 0; i < lines.length; i += MOST_LINES) await sendOne(lines.slice(i, i + MOST_LINES).join("\n"), null, true);
+      return;
+    }
     if (pictures.length < 2) return sendOne(body, pictures[0] || null, wasBulk);
     await Promise.all(pictures.map((picture, i) => sendOne(i === 0 ? body : "", picture, false)));
   }
@@ -214,8 +230,9 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The message could not be sent.");
-      if (wasBulk && result.unread > 0 && result.cards.length > 0) {
-        setError(`We could not tell which place ${result.unread} of those lines ${result.unread === 1 ? "is" : "are"} about. Send ${result.unread === 1 ? "it" : "each one"} again with the place's name.`);
+      if (wasBulk && result.unread.length > 0 && result.cards.length > 0) {
+        const why = (one) => `${one.line.length > 40 ? `${one.line.slice(0, 40)}…` : one.line} (${one.ask === "elsewhere" ? "too far from this trip" : "no place found"})`;
+        setError((before) => `${before || "Not added:"} ${result.unread.map(why).join(", ")}`);
       }
       await onSent(result);
     } catch (problem) {
@@ -285,7 +302,7 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
                 )}
                 <div className="bubble">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {imageSrc && <img src={imageSrc} alt="Screenshot shared in the chat" className="bubble-image" />}
+                  {imageSrc && <img src={imageSrc} alt="Screenshot shared in the chat" className="bubble-image" onLoad={toBottom} />}
                   {message.text && <span className="bubble-text"><MessageText text={message.text} /></span>}
                 </div>
                 {message.status === "reading" && (
@@ -298,12 +315,16 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
                 {message.status !== "reading" && made.map((card) => (
                   <button key={card.id} className="mini" onClick={() => onOpenCard(card.id)} aria-label={`${card.name}. Open the details`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {card.image_url ? <img src={card.image_url} alt="" /> : <i>{card.name.slice(0, 1).toUpperCase()}</i>}
+                    {card.image_url ? <img src={card.image_url} alt="" /> : <i>{firstLetter(card.name)}</i>}
                     <span>
                       <small>{message.status === "already" ? "Already in the bank" : "Added to the bank"}</small>
                       <strong>{card.name}</strong>
                     </span>
                   </button>
+                ))}
+                {/* No address was found: say so now, and take one here, not when the plan is already made. */}
+                {message.status !== "reading" && made.filter((card) => card.lat == null && !skipped.includes(card.id)).map((card) => (
+                  <LocateForm key={card.id} card={card} tripId={trip.id} me={me} onDone={onSent} onSkip={() => skip(card.id)} />
                 ))}
                 {seen && message.status !== "reading" && <span className="gc-seen">{seen}</span>}
               </div>

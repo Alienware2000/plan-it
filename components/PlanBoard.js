@@ -37,7 +37,7 @@ import StopDetails from "./StopDetails";
 const PlanCalendar = dynamic(() => import("./PlanCalendar"), { ssr: false, loading: () => <p className="cal-loading">Opening the calendar…</p> });
 
 const SECONDS_PER_STOP = 2.8;
-const PANES = [["ideas", "Ideas"], ["calendar", "Calendar"]];
+const PANES = [["ideas", "Ideas"], ["calendar", "Calendar"]]; // on a small screen the first one is the plan as a list
 // Below this width there is room for the map and one other view.
 const ROOM_FOR_THREE = 1360;
 // The views someone picked are remembered in this browser under this name.
@@ -80,11 +80,18 @@ export default function PlanBoard({ trip, days, bank, me = "", canEdit = false, 
   // starts with all three views (list, map and calendar), a laptop without
   // room for three starts with the map and the calendar, and a phone keeps
   // the list under the map.
-  // If the window is made narrower while three are on, the list steps aside.
+  // If the window is made narrower while three are on, the list steps aside,
+  // and it comes back when there is room again.
+  const steppedAside = useRef(false);
   useEffect(() => {
     const fit = () => {
       setTight(window.innerWidth < ROOM_FOR_THREE);
-      if (window.innerWidth < ROOM_FOR_THREE) setShow((now) => (now.ideas && now.calendar && now.map ? { ...now, ideas: false } : now));
+      const roomy = window.innerWidth >= ROOM_FOR_THREE;
+      setShow((now) => {
+        if (!roomy && now.ideas && now.calendar && now.map) { steppedAside.current = true; return { ...now, ideas: false }; }
+        if (roomy && steppedAside.current) { steppedAside.current = false; return { ...now, ideas: true }; }
+        return now;
+      });
     };
     const start = requestAnimationFrame(() => {
       const roomy = window.innerWidth >= ROOM_FOR_THREE;
@@ -196,6 +203,15 @@ export default function PlanBoard({ trip, days, bank, me = "", canEdit = false, 
     setGhostId(null);
     setDetailId(card.id);
   }
+  // After a stop moves to another day, the map and the list go to that day too.
+  const followed = !plan.place ? plan : {
+    ...plan,
+    place: async (cardId, spot) => {
+      const problem = await plan.place(cardId, spot);
+      if (!problem && spot.dayIndex != null) setFocusDay(spot.dayIndex);
+      return problem;
+    },
+  };
   function openGhost(ghost) {
     if (!ghost) return;
     setGhostId(ghost.id);
@@ -370,7 +386,7 @@ export default function PlanBoard({ trip, days, bank, me = "", canEdit = false, 
           {PANES.map(([pane, label]) => (
             <label key={pane}>
               <input type={tight ? "radio" : "checkbox"} name={tight ? "plan-view" : undefined} checked={show[pane]} onChange={() => toggle(pane)} />
-              {label}
+              {pane === "ideas" && (tight || !onMove) ? "Day by day" : label}
             </label>
           ))}
         </fieldset>
@@ -398,7 +414,7 @@ export default function PlanBoard({ trip, days, bank, me = "", canEdit = false, 
       {detailCard && !form && (
         <StopDetails
           key={detailCard.id}
-          card={detailCard} trip={trip} days={days} me={me} canEdit={canEdit} conflicts={conflicts} plan={plan}
+          card={detailCard} trip={trip} days={days} me={me} canEdit={canEdit} conflicts={conflicts} plan={followed}
           suggestions={suggestions.filter((s) => s.cardId === detailCard.id)}
           onEdit={plan.edit ? () => setForm({ card: detailCard }) : undefined}
           onClose={() => { setDetailId(null); setGhostId(null); }}

@@ -67,12 +67,12 @@ export function MoveMenu({ card, days, onMove, suggesting }) {
   return (
     <select
       className={suggesting ? "move move-suggest" : "move"}
-      aria-label={`${suggesting ? "Suggest a change to" : "Move"} ${card.name}`}
+      aria-label={`${suggesting ? "Suggest a change to" : card.status === "scheduled" ? "Move" : "Add"} ${card.name}`}
       value=""
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => onMove(card.id, event.target.value === "bank" ? null : Number(event.target.value))}
     >
-      <option value="" disabled>{suggesting ? "Suggest" : "Move"}</option>
+      <option value="" disabled>{suggesting ? "Suggest" : card.status === "scheduled" ? "Move" : "Add"}</option>
       {days
         .filter((day) => !(card.status === "scheduled" && card.day_index === day.index))
         .map((day) => <option key={day.index} value={day.index}>To {weekdayName(day.date)}</option>)}
@@ -146,7 +146,7 @@ function Day({ day, days, onMove, suggesting, drag, board }) {
                     <span className="stop-text">
                       <time>{ghost.remove ? "Take out?" : `${formatTime(ghost.startMin)} to ${formatTime(ghost.startMin + ghost.durationMin)}`}</time>
                       <strong>{ghost.card.name}</strong>
-                      <span>{ghost.suggestion.member === board.me ? "You suggested this" : `${ghost.suggestion.member} suggested this`}. Tap to answer.</span>
+                      <span>{ghost.suggestion.member === board.me ? "You suggested this. Tap to take it back." : `${ghost.suggestion.member} suggested this. Tap to ${suggesting ? "see it" : "answer"}.`}</span>
                     </span>
                   </button>
                 </li>

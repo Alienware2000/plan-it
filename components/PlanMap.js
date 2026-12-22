@@ -7,6 +7,8 @@
 //   - Every stop is a round pin showing the place's photo, joined by a route line.
 //   - The day in focus is drawn strong and named; other days fade back.
 //   - A selected stop gets a close, tilted view with 3D buildings.
+//   - A flight or train has a pin at both ends and a line between them. The camera
+//     fits the end near the trip, so an ocean crossing does not shrink the city.
 //   - Custom events, flights and stays with a known place are pins too. A stay
 //     (where the group sleeps) shows a bed and stays on the map for every day it covers.
 //
@@ -16,7 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { formatSpan, formatTime } from "@/lib/cards";
 import { dayColor, distanceKm } from "@/lib/itinerary";
-import { legBetween, legText } from "@/lib/travel";
+import { arriveAt, leaveFrom, legBetween, legText } from "@/lib/travel";
 import { MAP_STYLE, arc, prepareMap } from "@/lib/mapstyle";
 
 const weekday = (day, length = "long") => day.date.toLocaleDateString("en-US", { weekday: length, timeZone: "UTC" });
@@ -32,6 +34,8 @@ function glyph(kind) {
 }
 
 export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {}, trying = null, onTryDay, onStopTrying, suggesting, onPickDay, onPickStop }) {
+  // "Fri", or "Fri 28" on a trip long enough to have two Fridays.
+  const dayLabel = (day) => (days.length > 7 ? `${weekday(day, "short")} ${day.date.getUTCDate()}` : weekday(day, "short"));
   const box = useRef(null);       // the <div> the map draws into
   const mapRef = useRef(null);    // the MapLibre map
   const libRef = useRef(null);    // the MapLibre library, once loaded
@@ -46,7 +50,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
   // Each stay over nights once, however many days it covers.
   const stays = [...new Map(days.flatMap((day) => day.stays || []).map((stay) => [stay.id, stay])).values()].filter(located);
   const signature = [
-    days.map((day) => day.stops.map((card) => `${card.id}@${card.lat},${card.lng}`).join(",")).join("|"),
+    days.map((day) => day.stops.map((card) => `${card.id}@${card.lat},${card.lng}@${card.flight?.from?.lat},${card.flight?.to?.lat}`).join(",")).join("|"),
     stays.map((stay) => `${stay.id}@${stay.lat},${stay.lng}:${stay.day_index}:${stay.duration_min}`).join(","),
   ].join("#");
   const changedKey = Object.keys(changed).join(); // the stops that just changed, as one word
@@ -126,7 +130,9 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
           number.textContent = String(i + 1);
         }
         const name = document.createElement("span");
-        name.textContent = card.name;
+        // At a flight's end the pin says which airport it is.
+        const airport = card.flight && [card.flight.from, card.flight.to].find((place) => place?.lat === card.lat);
+        name.textContent = airport ? airport.code || airport.name : card.name;
         pin.append(number, name);
         pin.addEventListener("click", (event) => { event.stopPropagation(); pickStop.current(card, "map"); });
         const marker = new maplibre.Marker({ element: pin, anchor: "left", offset: [-18, 0] })
@@ -134,13 +140,33 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
           .addTo(map);
         pins.current[card.id] = { marker, day: day.index, card };
       });
-      // One curved line from each stop to the next.
+      // One curved line from each stop to the next, and along each flight.
+      const line = (from, to) => routes.push({
+        type: "Feature",
+        properties: { day: day.index },
+        geometry: { type: "LineString", coordinates: arc([from.lng, from.lat], [to.lng, to.lat]) },
+      });
       for (let i = 1; i < stops.length; i++) {
-        routes.push({
-          type: "Feature",
-          properties: { day: day.index },
-          geometry: { type: "LineString", coordinates: arc([stops[i - 1].lng, stops[i - 1].lat], [stops[i].lng, stops[i].lat]) },
-        });
+        const [from, to] = [leaveFrom(stops[i - 1]), arriveAt(stops[i])];
+        if (legBetween(stops[i - 1], stops[i]).mode) line(from, to);
+      }
+      for (const card of stops) {
+        const { from, to } = card.flight || {};
+        if (from?.lat == null || to?.lat == null) continue;
+        line(from, to);
+        // The card's own pin is at one end; this is the other one.
+        const far = from.lat === card.lat && from.lng === card.lng ? to : from;
+        const pin = document.createElement("button");
+        pin.className = "pin event-pin";
+        pin.setAttribute("aria-label", `${far.name}, ${far === from ? "where it leaves" : "where it lands"}: ${card.name}`);
+        const face = document.createElement("b");
+        face.innerHTML = glyph("flight");
+        const name = document.createElement("span");
+        name.textContent = far.code || far.name;
+        pin.append(face, name);
+        pin.addEventListener("click", (event) => { event.stopPropagation(); pickStop.current(card, "map"); });
+        const marker = new maplibre.Marker({ element: pin, anchor: "left", offset: [-18, 0] }).setLngLat([far.lng, far.lat]).addTo(map);
+        pins.current[`${card.id}:far`] = { marker, day: day.index, card, far: true };
       }
     }
     // Where the group is staying: one pin with a bed, for all the days it covers.
@@ -261,7 +287,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
       const around = new libRef.current.LngLatBounds();
       around.extend([trying.lng, trying.lat]);
       for (const pin of Object.values(pins.current)) {
-        if (!closest || pin.day === closest.day.index) around.extend([pin.card.lng, pin.card.lat]);
+        if (!pin.far && (!closest || pin.day === closest.day.index)) around.extend([pin.card.lng, pin.card.lat]);
       }
       const view = map.cameraForBounds(around, { padding: { ...padding, bottom: padding.bottom + 150 }, maxZoom: 15 });
       map.easeTo({ ...view, pitch: 0, bearing: 0, duration: 1200, essential: true });
@@ -269,6 +295,13 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     }
 
     const active = activeId && pins.current[activeId];
+    const ends = active?.card.flight;
+    if (ends?.from?.lat != null && ends?.to?.lat != null) {
+      // A flight: show where it leaves and where it lands.
+      const both = new libRef.current.LngLatBounds().extend([ends.from.lng, ends.from.lat]).extend([ends.to.lng, ends.to.lat]);
+      map.easeTo({ ...map.cameraForBounds(both, { padding }), pitch: 0, bearing: 0, duration: 1300, essential: true });
+      return;
+    }
     if (active) {
       map.flyTo({
         center: [active.card.lng, active.card.lat],
@@ -279,7 +312,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     }
     const bounds = new libRef.current.LngLatBounds();
     for (const pin of Object.values(pins.current)) {
-      if (focusDay === null || pin.day === focusDay) bounds.extend([pin.card.lng, pin.card.lat]);
+      if (!pin.far && (focusDay === null || pin.day === focusDay)) bounds.extend([pin.card.lng, pin.card.lat]);
     }
     if (bounds.isEmpty()) return;
     const tilted = focusDay !== null && !short;
@@ -312,7 +345,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
             {reach.filter((r) => r.day !== tryingFrom).map((r) => (
               <button key={r.day.index} className={closest && r.day.index === closest.day.index ? "on" : ""} onClick={() => onTryDay(r.day.index)}>
                 <i className="day-dot" style={{ "--day": dayColor(r.day.index) }} />
-                {weekday(r.day, "short")}
+                {dayLabel(r.day)}
                 {r.stop && <small>{formatSpan(r.minutes)}</small>}
               </button>
             ))}
@@ -322,10 +355,10 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
 
       <div className="daypick" role="group" aria-label="Jump to a day">
         <button className={focusDay === null ? "on" : ""} onClick={() => onPickDay(null)}>Whole trip</button>
-        {days.filter((day) => day.stops.length > 0).map((day) => (
+        {days.length > 1 && days.filter((day) => day.stops.length > 0).map((day) => (
           <button key={day.index} className={focusDay === day.index ? "on" : ""} onClick={() => onPickDay(day.index)}>
             <i className="day-dot" style={{ "--day": dayColor(day.index) }} />
-            {weekday(day, "short")}
+            {dayLabel(day)}
           </button>
         ))}
       </div>

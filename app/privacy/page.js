@@ -49,7 +49,9 @@ export default function PrivacyPage() {
             <ul>
               <li>The database is hosted by Supabase and the site by Vercel.</li>
               <li>Messages you add are sent to an AI service (Anthropic) to pick out the places mentioned.</li>
-              <li>Place names are looked up with Google Places and Wikipedia to find addresses and photos.</li>
+              <li>Place names and addresses are looked up with Google Places, OpenStreetMap and Wikipedia to find where they are and a photo.</li>
+              <li>Opening a travel time on the plan asks Transitous, a public timetable, how to get from one stop to the next. It is sent the two places, not who you are.</li>
+              <li>A flight number you type is looked up on adsbdb.com to find its airports.</li>
             </ul>
 
             <h2>Cookies</h2>

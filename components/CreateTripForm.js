@@ -22,7 +22,9 @@ export default function CreateTripForm({ onCreated }) {
   function addPerson() {
     const names = person.split(",").map((n) => n.trim()).filter(Boolean);
     if (names.length === 0) return members;
-    const next = [...new Set([...members, ...names])];
+    // "Sam" and "sam" are one person.
+    const all = [...members, ...names];
+    const next = all.filter((name, i) => all.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === i);
     setMembers(next);
     setPerson("");
     return next;
@@ -31,7 +33,7 @@ export default function CreateTripForm({ onCreated }) {
   async function submit(event) {
     event.preventDefault();
     const everyone = addPerson();
-    const wrong = datesProblem(startDate, endDate) || (everyone.length === 0 ? "Add your name first, then your friends." : "");
+    const wrong = datesProblem(startDate, endDate) || (everyone.length === 0 ? "Add your name first, then your friends." : everyone.length > 20 ? "A trip can have up to 20 people." : "");
     if (wrong) return setError(wrong);
     setError("");
     setSaving(true);
@@ -60,7 +62,7 @@ export default function CreateTripForm({ onCreated }) {
         Where to
         <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Lisbon, Portugal" required />
       </label>
-      <TripDates startDate={startDate} endDate={endDate} onChange={(dates) => { setStartDate(dates.startDate); setEndDate(dates.endDate); }} />
+      <TripDates startDate={startDate} endDate={endDate} onChange={(dates) => { setStartDate(dates.startDate); setEndDate(dates.endDate); setError(""); }} />
       <label>
         Who is going
         <div className="people-input">

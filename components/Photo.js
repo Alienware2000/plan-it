@@ -1,9 +1,11 @@
 // A card's photo, with a small link to where the photo comes from.
 // A card with no photo gets a quiet block with the first letter of its name.
 
+import { firstLetter } from "./People";
+
 export default function Photo({ card, className = "" }) {
   if (!card.image_url) {
-    return <div className={`photo card-photo-none ${className}`} aria-hidden="true">{card.name.slice(0, 1).toUpperCase()}</div>;
+    return <div className={`photo card-photo-none ${className}`} aria-hidden="true">{firstLetter(card.name)}</div>;
   }
   return (
     <div className={`photo ${className}`}>

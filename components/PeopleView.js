@@ -20,7 +20,7 @@ import { listNames, memberProgress } from "@/lib/people";
 import { groupReminder, reminderFor, sendReminder } from "@/lib/reminders";
 import { timeAgo } from "@/lib/trip-dates";
 import { BellIcon, CheckIcon } from "./Icons";
-import { Avatar } from "./People";
+import { Avatar, firstLetter } from "./People";
 import OrganizerDevices from "./OrganizerDevices";
 import TripLink from "./TripLink";
 
@@ -187,7 +187,7 @@ export default function PeopleView({ trip, ideas, allCards, messages, activity, 
                 <li key={card.id}>
                   <button onClick={() => onOpenIdea(card.id)} aria-label={`${card.name}. Open the details`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {card.image_url ? <img src={card.image_url} alt="" loading="lazy" /> : <i>{card.name.slice(0, 1).toUpperCase()}</i>}
+                    {card.image_url ? <img src={card.image_url} alt="" loading="lazy" /> : <i>{firstLetter(card.name)}</i>}
                     <span className="people-top-text">
                       <strong>{card.name}</strong>
                       <span className="people-bar" aria-hidden="true">

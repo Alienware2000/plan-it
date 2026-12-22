@@ -35,6 +35,7 @@ export async function GET(request, { params }) {
   // whether the trip has an owner, and whether that is the person looking.
   const { owner_account: owner, ...shown } = trip;
   return json({
+    build: process.env.VERCEL_DEPLOYMENT_ID || null, // which version of the app answered (see TripApp)
     trip: { ...shown, has_owner: Boolean(owner) },
     cards,
     messages,

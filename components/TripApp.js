@@ -28,6 +28,16 @@ import { forgetTrip, rememberTrip } from "@/lib/recent";
 
 const REFRESH_EVERY_MS = 2500;
 const SEEN_EVERY_MS = 30000;   // how often this browser says "still here" (see the seen route)
+// The cards with one vote put on them. liked: true, false, or null (no vote).
+function withVote(cards, { cardId, member, liked }) {
+  const others = (names) => names.filter((name) => name !== member);
+  return cards.map((card) => card.id !== cardId ? card : {
+    ...card,
+    likes: liked === true ? [...others(card.likes), member] : others(card.likes),
+    skips: liked === false ? [...others(card.skips), member] : others(card.skips),
+  });
+}
+
 const VIEWS = ["ideas", "chat", "vote", "plan", "people"];
 
 // The ways to sort the bank, and the "your votes" filter.
@@ -74,8 +84,35 @@ export default function TripApp({ tripId, checkoutUrl }) {
   const nameRefused = Boolean(data && savedName && !runsTrip
     && (!data.trip.members.includes(savedName) || (data.you.locked && savedName === ownerName)));
   const me = runsTrip && ownerName && !asFriend ? ownerName : nameRefused ? null : savedName;
+  const meNow = useRef(null); // the same name, for the refresh below
+  useEffect(() => { meNow.current = me; }, [me]);
 
   // Load the trip, then again every few seconds so new cards and votes appear.
+  const [build, setBuild] = useState(null);       // the version of the app this page was opened with
+  const unsent = useRef(new Map()); // votes on their way to the server: card id -> { cardId, member, liked, failed }
+
+  // Sends one vote. Without a connection it is kept, and sent again after the
+  // next refresh that works.
+  const sendVote = useCallback(async (one) => {
+    one.failed = false;
+    try {
+      const response = await fetch(`/api/trips/${tripId}/votes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cardId: one.cardId, member: one.member, liked: one.liked }),
+      });
+      if (response.status >= 500) throw new Error();
+      if (unsent.current.get(one.cardId) === one) unsent.current.delete(one.cardId);
+      if (!response.ok) {
+        setToast("That vote was not saved");
+        setTimeout(() => setToast(""), 4000);
+      }
+    } catch {
+      one.failed = true;
+      setOffline(true);
+    }
+  }, [tripId]);
+
   const refresh = useCallback(async () => {
     try {
       const before = changes.current;
@@ -87,7 +124,11 @@ export default function TripApp({ tripId, checkoutUrl }) {
       // A vote was made here while this answer was on its way, so the answer
       // is already out of date. Skip it; the next refresh has the vote in it.
       if (before !== changes.current) return;
-      setData(fresh);
+      // Votes that did not get through yet stay on the screen, and are sent again.
+      const waiting = [...unsent.current.values()];
+      setData({ ...fresh, cards: waiting.reduce(withVote, fresh.cards) });
+      waiting.forEach((one) => { if (one.failed) sendVote(one); });
+      setBuild((first) => first ?? fresh.build);
 
       // Notice ideas that were not there a moment ago. (Events, stays, flights
       // and duplicates are added on the plan and are not announced here.)
@@ -95,7 +136,10 @@ export default function TripApp({ tripId, checkoutUrl }) {
       const ids = freshIdeas.map((card) => card.id);
       if (knownIds.current) {
         const arrived = freshIdeas.filter((card) => !knownIds.current.has(card.id));
-        if (arrived.length > 0) {
+        // Your own ideas are not announced to you: the chat already shows them.
+        const mine = arrived.every((card) => card.suggested_by === meNow.current);
+        if (arrived.length > 0 && mine) setNewIds((list) => [...list, ...arrived.map((card) => card.id)]);
+        else if (arrived.length > 0) {
           setNewIds((list) => [...list, ...arrived.map((card) => card.id)]);
           const who = arrived[0].suggested_by || "Someone";
           setToast(arrived.length === 1 ? `${who} added ${arrived[0].name}` : `${who} added ${arrived.length} ideas`);
@@ -109,7 +153,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
     } catch {
       setOffline(true);
     }
-  }, [tripId]);
+  }, [tripId, sendVote]);
 
   useEffect(() => {
     refresh(); // eslint-disable-line react-hooks/set-state-in-effect
@@ -141,6 +185,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
     const onHashChange = () => {
       const target = window.location.hash.slice(1);
       if (VIEWS.includes(target)) setView(target);
+      else if (!target) setView("ideas"); // back at the page as it was opened
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -251,9 +296,15 @@ export default function TripApp({ tripId, checkoutUrl }) {
 
   function go(nextView) {
     // A different tab starts at its top, not wherever the last one was scrolled to.
-    if (nextView !== view) window.scrollTo(0, 0);
+    // The phone's Back button then goes to the last tab, not out of the trip.
+    if (nextView !== view) {
+      window.scrollTo(0, 0);
+      window.history.pushState(null, "", `#${nextView}`);
+    }
     setView(nextView);
-    window.history.replaceState(null, "", `#${nextView}`);
+    // The app was updated while this page stayed open: a change of tab is a
+    // quiet moment to load the new version, so nobody keeps using the old one.
+    if (build && data.build && data.build !== build) return window.location.reload();
     // On a laptop the chat is already on screen, so "Add an idea" puts the
     // cursor in its message box.
     if (nextView === "chat" && wide) document.querySelector(".composer textarea")?.focus();
@@ -263,28 +314,11 @@ export default function TripApp({ tripId, checkoutUrl }) {
   async function vote(card, liked) {
     if (!me) return setAskName(true);
     // Show the change at once, then tell the server.
-    setData((current) => ({
-      ...current,
-      cards: current.cards.map((c) =>
-        c.id !== card.id
-          ? c
-          : {
-              ...c,
-              likes: liked === true ? [...c.likes.filter((n) => n !== me), me] : c.likes.filter((n) => n !== me),
-              skips: liked === false ? [...c.skips.filter((n) => n !== me), me] : c.skips.filter((n) => n !== me),
-            }
-      ),
-    }));
+    const one = { cardId: card.id, member: me, liked };
+    unsent.current.set(card.id, one);
+    setData((current) => ({ ...current, cards: withVote(current.cards, one) }));
     changes.current += 1;
-    try {
-      await fetch(`/api/trips/${tripId}/votes`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cardId: card.id, member: me, liked }),
-      });
-    } catch {
-      setOffline(true);
-    }
+    await sendVote(one);
     changes.current += 1;
   }
 
@@ -329,10 +363,12 @@ export default function TripApp({ tripId, checkoutUrl }) {
   // stop live on the plan alone, so they are left out of `cards`.
   const allCards = data.cards;
   const cards = allCards.filter(isIdea);
+  const ideaPeople = new Set(cards.map((card) => card.suggested_by).filter(Boolean)).size || 1; // how many people sent ideas
   const categories = [...new Set(cards.map((card) => card.category))];
   // The grid always holds every idea, voted on or not, including the three
   // in "Most wanted". The filters and the sorting work over all of them.
   const myVote = (card) => (card.likes.includes(me) ? "liked" : card.skips.includes(me) ? "passed" : "todo");
+  const needAddress = cards.filter((card) => card.lat == null);
   const visible = cards
     .filter((card) => category === "all" || card.category === category)
     .filter((card) => show === "all" || myVote(card) === show)
@@ -388,7 +424,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
   } else if (me && !trip.planned_at) {
     next = isOrganizer
       ? { text: `${voted} of ${trip.members.length} have voted. You can make the plan now.`, short: `${voted} of ${trip.members.length} have voted.`, label: "Make the plan", view: "plan" }
-      : { text: `You have voted on everything. ${organizer} makes the plan next.`, short: `All voted. ${organizer} makes the plan next.`, label: null, view: null };
+      : { text: `You have voted on everything. ${organizer} makes the plan next.`, short: `You are done voting. ${organizer} makes the plan next.`, label: null, view: null };
   } else if (me) {
     next = isOrganizer
       ? { text: "The plan is made. Adjust it, then share it with the group.", short: "The plan is made.", label: "Open the plan", view: "plan" }
@@ -481,11 +517,12 @@ export default function TripApp({ tripId, checkoutUrl }) {
               <p>
                 {cards.length === 0
                   ? "Every idea the group sends lands here as a card."
-                  : `${cards.length} ${cards.length === 1 ? "idea" : "ideas"} from ${trip.members.length} ${trip.members.length === 1 ? "person" : "people"}`}
+                  : `${cards.length} ${cards.length === 1 ? "idea" : "ideas"} from ${ideaPeople} ${ideaPeople === 1 ? "person" : "people"}`}
               </p>
             </div>
             <div className="bank-people">
-              {trip.members.map((name) => <Avatar members={trip.members} key={name} name={name} size={30} />)}
+              {trip.members.slice(0, trip.members.length > 6 ? 5 : 6).map((name) => <Avatar members={trip.members} key={name} name={name} size={30} />)}
+              {trip.members.length > 6 && <span className="bank-more" title={trip.members.slice(5).join(", ")}>+{trip.members.length - 5}</span>}
             </div>
           </div>
 
@@ -559,8 +596,13 @@ export default function TripApp({ tripId, checkoutUrl }) {
           ) : (
             <>
               <p className="bank-count" role="status">
-                {visible.length === cards.length ? `All ${cards.length} ideas` : `${visible.length} of ${cards.length} ideas`}
+                {visible.length === cards.length ? `All ${cards.length} ${cards.length === 1 ? "idea" : "ideas"}` : `${visible.length} of ${cards.length} ideas`}
               </p>
+              {me && needAddress.length > 0 && (
+                <button type="button" className="lock-warning lock-warning-top" onClick={() => setDetail(needAddress[0].id)}>
+                  <b>{needAddress.length === 1 ? `${needAddress[0].name} has no address.` : `${needAddress.length} ideas have no address.`}</b> {needAddress.length === 1 ? "It" : "They"} will not show on the map until somebody adds one. <u>Add it now</u>
+                </button>
+              )}
               <Masonry>
                 {visible.map((card) => (
                   <ActivityCard key={card.id} card={card} members={trip.members} me={me}

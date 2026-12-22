@@ -58,7 +58,7 @@ export default function IdeaDetails({ trip, card, me, onVote, onChanged, onClose
           <h2 id="idea-detail-title">{card.name}</h2>
           <p className="idea-detail-where">
             {where}
-            {!card.verified && ", exact spot not confirmed"}
+            {!card.verified && ", exact address not confirmed"}
           </p>
           {card.note && <p className="idea-detail-note">{card.note}</p>}
 

@@ -5,11 +5,13 @@
 
 import { useState } from "react";
 import { parseWhatsApp } from "@/lib/whatsapp";
+import { useEscape } from "@/lib/use-escape";
 import { ExportSteps, ImportRun, MOST, readExportFile } from "./ChatImport";
 
 export default function UpdateFromChat({ tripId, onClose }) {
   const [messages, setMessages] = useState(null);
   const [error, setError] = useState("");
+  useEscape(onClose, !messages);
 
   async function pickFile(file) {
     if (!file) return;

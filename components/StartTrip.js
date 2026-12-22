@@ -129,7 +129,7 @@ export default function StartTrip() {
           <div className="pick-me">
             <span>Which one is you?</span>
             <div>
-              {chat.members.slice(0, 12).map((name) => (
+              {chat.members.slice(0, 20).map((name) => (
                 <button type="button" key={name} className={name === form.me ? "on" : ""} aria-pressed={name === form.me} onClick={() => set({ me: name })}>{name}</button>
               ))}
             </div>

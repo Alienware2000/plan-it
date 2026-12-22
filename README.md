@@ -44,9 +44,14 @@ ideas, checks that each day is physically possible, and keeps one shared plan.
 5. **Adjust.** Tap any stop for its details card: move it, edit it, add it a second
    time, mark it as a reservation (it locks in place), or take it out. On a laptop
    stops can also be dragged; on a phone, press and hold a calendar block. Tap a
-   travel chip between two stops to choose walk, transit, drive or bike. "Add event"
-   puts a custom event, a stay or a flight on the calendar. Friends suggest changes,
-   which show on the calendar as dashed blocks for the organizer to approve or decline.
+   travel chip between two stops to see where the journey starts and ends, which stop
+   to get on at and where to get off, and to choose walk, transit, drive or bike.
+   "Add" puts a custom event, a stay or a flight on the calendar. A flight number
+   fills in both airports: they are two places on the map and one block on the calendar.
+   Friends drag ideas and stops too, or press Suggest: those show as dashed blocks
+   for the organizer to approve or decline.
+   Everyone sees the stops they are going to. Open a stop and tap "I am not going" to
+   leave it, or "Show everyone's" to see the whole plan.
 6. **Share.** A read-only link shares the plan, and **Save or share** saves it as a PDF,
    records the map tour as a video, or posts a "Plan update" into the group chat.
    After the trip, everyone can answer "Enjoyed?" on each stop.
@@ -65,7 +70,9 @@ A trip made before signing in can be added with "Save to my trips".
 | | Organizer (who created the trip) | Everyone else |
 |---|---|---|
 | Add ideas, chat and vote | Yes | Yes |
-| Put a place on the map by typing its address | Yes | Yes, for ideas |
+| Correct the address of an idea | Yes | Yes |
+| Say "I am going" or "I am not going" to a stop | Yes | Yes, for themselves |
+| See the plan | All of it | The stops they are going to, or all of it at a tap |
 | Import or update from the WhatsApp chat | Yes | No |
 | Make and change the plan | Yes | No, but they can **suggest** a change, by dragging or with the Suggest button |
 | Add events, stays and flights, lock reservations, pick travel modes | Yes | No |
@@ -116,8 +123,10 @@ import, or the public API), goes through one function: `createCardsFromMessage` 
    more places. When no place is found the chat says why and asks.
 3. If a Google Places key is set, each place is looked up for its real address,
    map position and opening hours ([`lib/places.js`](lib/places.js)). Without one,
-   or when its daily allowance is used up, OpenStreetMap is asked instead. A place
-   nobody can find says so, and anyone can type its address.
+   or when its daily allowance is used up, OpenStreetMap is asked instead. The card
+   gets a street address, not just a district. When none is found the chat says so
+   right under the new card and asks for one; without it the idea can go on the
+   calendar, but not on the map.
 4. If Claude cannot be reached, the message still becomes one card named after the
    raw text, so no idea is ever lost.
 5. A few seconds later the card gets a photo: Google's if a Places key is set,
@@ -142,6 +151,9 @@ explained. The settings are at the top of that file and can be tuned.
    no paid maps service). Short hops (under 1.2 km) are walked and longer ones go by
    transit, unless the organizer picked walk, transit, drive or bike for that leg.
    The choice is kept when the plan is remade.
+   The stops and lines on a transit journey come from [Transitous](https://transitous.org),
+   a free community timetable. It does not cover every city, so there is always a
+   Google Maps link too.
 7. A day holds at most six stops and is never more than 85% busy. An idea that
    fits nowhere stays in the bank, with the reason.
 8. Each day is labelled light, balanced or packed.
@@ -225,6 +237,7 @@ components/               the interface
   LocateForm.js           putting a place on the map by its address
   EventForm.js            add or edit a custom event, a stay or a flight
   LegChip.js              the travel chip between two stops, and its menu of modes
+  Journey.js              where a journey starts and ends, and which stops to use
   PlanExport.js           the Save or share menu: view-only link, PDF, video, group chat
   PlanBoard.js            ideas, map and calendar side by side
   PlanCalendar.js         the calendar, with drag to move and resize
@@ -237,6 +250,8 @@ lib/                      logic with no interface
   organizer.js            who may change the plan: the organizer's key
   itinerary.js            builds and re-times the plan (rules, no AI)
   plan-changes.js         saves a change to the plan (move, place, remove)
+  going.js                who is going to a stop, and the plan as one person sees it
+  flights.js              a flight number turned into two airports (from adsbdb.com)
   suggestions.js          friends' suggested changes, in words
   travel.js               travel time estimates: walk, transit, drive, bike
   plan-summary.js         the plan as plain days and stops, for every export
@@ -247,6 +262,7 @@ lib/                      logic with no interface
   google.js               "Continue with Google" (optional)
   places.js               Google Places lookups (optional)
   photos.js, photo-pick.js  finding a photo and letting Claude choose it
+  use-escape.js           the Escape key closes a sheet
   recent.js, copy.js      in the browser: the trips opened on this device, copying a link
   whatsapp.js             reading WhatsApp's export format (iPhone and Android)
   db.js                   every database read and write

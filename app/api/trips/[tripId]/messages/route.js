@@ -32,10 +32,11 @@ export async function POST(request, { params }) {
   const message = await insertMessage({ tripId, sender, text, image });
 
   let results = [];
+  let lines = [text];
   let status = "done";
   try {
     if (body.bulk) {
-      const lines = text.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 12);
+      lines = text.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 12);
       results = await Promise.all(
         lines.map((line) => createCardsFromMessage(tripId, sender, line, null, { sourceKind: "bulk" }))
       );
@@ -56,7 +57,7 @@ export async function POST(request, { params }) {
 
   return json({
     message: { ...message, status },
-    unread: results.filter((r) => r.ask).length,
+    unread: results.map((r, i) => ({ line: lines[i], ask: r.ask })).filter((one) => one.ask), // the lines that made no card, and why
     cards: results.flatMap((r) => r.cards),
     duplicates: results.flatMap((r) => r.duplicates),
     usedFallback: results.some((r) => r.usedFallback),

@@ -10,6 +10,7 @@ import { getAccount } from "@/lib/auth";
 import { FEEDBACK_ANSWERS, FEEDBACK_LABELS } from "@/lib/cards";
 import { listOwnerTrips } from "@/lib/db";
 import { formatDates } from "@/lib/trip-dates";
+import { firstLetter } from "@/components/People";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your trips on PLAN-IT" };
@@ -67,7 +68,7 @@ export default async function TripsPage() {
                   <Link className="trips-card" href={`/t/${trip.id}`} aria-label={`Open ${trip.name}`}>
                     <div className="trips-photo">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {trip.photo ? <img src={trip.photo} alt="" /> : <span aria-hidden="true">{trip.name.slice(0, 1).toUpperCase()}</span>}
+                      {trip.photo ? <img src={trip.photo} alt="" /> : <span aria-hidden="true">{firstLetter(trip.name)}</span>}
                       <b className={s.suggestions > 0 ? "trips-status trips-status-waiting" : "trips-status"}>{statusOf(s)}</b>
                     </div>
                     <div className="trips-body">

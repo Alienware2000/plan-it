@@ -14,13 +14,15 @@ export async function POST(request) {
   const destination = String(body.destination || "").trim().slice(0, 120);
   const isDate = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
   const members = (Array.isArray(body.members) ? body.members : []).map((m) => String(m).trim().slice(0, 40)).filter(Boolean);
-  const uniqueMembers = [...new Set(members)];
+  // "Sam" and "sam" are one person.
+  const uniqueMembers = members.filter((name, i) => members.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === i);
 
   if (!name || !destination) return problem("Give the trip a name and a destination.");
   if (!isDate(body.startDate) || !isDate(body.endDate)) return problem("Pick the trip's start and end dates.");
   const wrong = datesProblem(body.startDate, body.endDate);
   if (wrong) return problem(wrong);
   if (uniqueMembers.length === 0) return problem("Add at least one person.");
+  if (uniqueMembers.length > 20) return problem("A trip can have up to 20 people.");
 
   const account = await getAccount();
   const trip = await createTrip({
@@ -28,7 +30,7 @@ export async function POST(request) {
     destination,
     startDate: body.startDate,
     endDate: body.endDate,
-    members: uniqueMembers.slice(0, 12),
+    members: uniqueMembers,
     ownerAccount: account ? account.id : null,
   });
   // From now on only this browser (or the account) can run the trip.

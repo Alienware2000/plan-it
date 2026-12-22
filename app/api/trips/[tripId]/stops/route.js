@@ -10,19 +10,22 @@
 // PATCH   edits a stop: { member, cardId, ...what changed }
 //           dayIndex, startMin, durationMin   where it sits (the stops in its way move later)
 //           notes, guests, attachmentLink, reserved
-//           name, kind, location              only for an event, stay or flight
+//           location                          its address: looked up again when it changed
+//           name, kind, flight                only for an event, stay or flight (see lib/flights.js)
 // DELETE  takes a stop off the plan: { member, cardId }
 //           an event, stay, flight or duplicate is deleted; an idea goes back to "Not in the plan".
 //
 // These stops are never ideas: they do not show in the Activity Bank or the vote deck.
 // Only the organizer may call these. Answers 409 with the reason when a change cannot work.
 
-import { KINDS, formatTime, isPlanOnly, organizerOf } from "@/lib/cards";
+import { KINDS, formatTime, guestsOf, isPlanOnly, organizerOf } from "@/lib/cards";
 import { createPlanEvent, duplicateCard, getTrip, listCards, noteChange, updateCard } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { flightDetails } from "@/lib/flights";
+import { locateByAddress } from "@/lib/ideas";
+import { listNames } from "@/lib/people";
 import { checkOrganizer } from "@/lib/organizer";
 import { countDays, dayDate, placeCard } from "@/lib/itinerary";
-import { findPlace, findPlaceFree, placesIsConfigured } from "@/lib/places";
 import { applyPlacement, applyRemove } from "@/lib/plan-changes";
 
 const weekdayOf = (trip, dayIndex) => dayDate(trip.start_date, dayIndex).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
@@ -71,21 +74,12 @@ function cleanLink(link) {
 }
 const NOT_A_LINK = "That link does not look like a web address. Use one like example.com/tickets, or put the words in the description.";
 
-// Turns "Haneda Airport" into coordinates so the stop can show on the map.
-// Tries the place lookup the ideas use, then the free one. Returns
-// { address, lat, lng } with nulls for the coordinates when nothing is found.
-// The address stays the words the organizer typed: the lookup is only for the map.
+// Turns "The Shard" into a street address and coordinates, so the stop shows on
+// the map. When nothing is found the words stay, with no spot on the map.
 async function locate(words, destination) {
-  const text = String(words || "").trim();
+  const text = String(words || "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (!text) return { address: null, lat: null, lng: null };
-  let found = null;
-  try {
-    found = placesIsConfigured() ? await findPlace(text, destination) : await findPlaceFree([text], destination);
-  } catch {
-    found = await findPlaceFree([text], destination).catch(() => null);
-  }
-  if (!found) return { address: text, lat: null, lng: null };
-  return { address: text, lat: found.lat, lng: found.lng };
+  return (await locateByAddress(text, destination)) || { address: text, lat: null, lng: null };
 }
 
 export async function POST(request, { params }) {
@@ -123,13 +117,15 @@ export async function POST(request, { params }) {
 
   // Coordinates come along when the form was filled in from the trip's stay; otherwise look the place up.
   const hasPoint = Number.isFinite(Number(body.lat)) && Number.isFinite(Number(body.lng)) && body.lat !== null && body.lng !== null;
-  const place = hasPoint
+  const others = kind === "flight" ? await listCards(trip.id) : [];
+  const journey = kind === "flight" ? await flightDetails(body.flight, others, dayIndex) : null;
+  const place = journey || (hasPoint
     ? { address: String(body.location || "").trim() || null, lat: Number(body.lat), lng: Number(body.lng) }
-    : await locate(body.location, trip.destination);
+    : await locate(body.location, trip.destination));
 
   const card = await createPlanEvent(trip.id, {
     kind, name, dayIndex, startMin, durationMin,
-    address: place.address, area: String(body.area || "").trim() || null, lat: place.lat, lng: place.lng,
+    address: place.address, area: String(body.area || "").trim() || null, lat: place.lat, lng: place.lng, flight: journey?.flight || null,
     guests: cleanGuests(trip, body.guests),
     notes: String(body.notes || "").trim() || null,
     attachmentLink: link,
@@ -163,9 +159,23 @@ export async function PATCH(request, { params }) {
     if (body.name !== undefined && String(body.name).trim()) changes.name = String(body.name).trim().slice(0, 120);
     if (KINDS.includes(body.kind) && body.kind !== "idea") changes.kind = body.kind;
     // The location is looked up again only when its words changed.
-    if (body.location !== undefined && String(body.location || "").trim() !== (card.address || "")) {
+    if (body.flight && (changes.kind || card.kind) === "flight") {
+      const journey = await flightDetails(body.flight, cards, card.day_index);
+      if (journey) Object.assign(changes, { ...journey, verified: journey.lat !== null });
+    } else if (body.location !== undefined && String(body.location || "").trim() !== (card.address || "")) {
       const place = await locate(body.location, trip.destination);
       Object.assign(changes, { address: place.address, lat: place.lat, lng: place.lng, verified: place.lat !== null });
+    }
+  }
+
+  // An idea keeps its name, but its address can be put right. Typing one that
+  // cannot be found changes nothing, so a good spot is never lost to a typo.
+  if (!isPlanOnly(card) && body.location !== undefined) {
+    const typed = String(body.location || "").trim();
+    if (typed && typed !== (card.address || "")) {
+      const place = await locateByAddress(typed, trip.destination);
+      if (!place) return problem("That address was not found. Try the street and number, or a landmark next to it.", 404);
+      Object.assign(changes, place);
     }
   }
 
@@ -192,6 +202,14 @@ export async function PATCH(request, { params }) {
   // 3. Tell the others.
   const name = changes.name || card.name;
   let what = `edited ${name}`;
+  // Changing who is going hides or shows the stop for people, so it is said out loud.
+  if (changes.guests !== undefined) {
+    const [was, is] = [guestsOf(card, trip), guestsOf({ guests: changes.guests }, trip)];
+    const left = was.filter((person) => !is.includes(person));
+    const joined = is.filter((person) => !was.includes(person));
+    if (left.length > 0) what = `took ${listNames(left)} off ${name}`;
+    else if (joined.length > 0) what = `added ${listNames(joined)} to ${name}`;
+  }
   if (placed) what = `moved ${name} to ${weekdayOf(trip, Number(body.dayIndex ?? card.day_index))} at ${formatTime(placed.start)}`;
   else if (changes.reserved === true && !card.reserved) what = `locked ${name} as a reservation`;
   else if (changes.reserved === false && card.reserved) what = `unlocked ${name}`;

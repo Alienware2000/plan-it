@@ -53,6 +53,9 @@ function save(url, name) {
   link.remove();
 }
 
+// On a small screen the menu can open below the edge: bring it into view, once.
+const intoView = (menu) => { menu?.scrollIntoView({ block: "nearest" }); };
+
 export default function PlanExport({ canEdit = false, trip, cards, days, me, onPosted }) {
   const [open, setOpen] = useState(false);
   // The sheet: null when closed, else
@@ -194,7 +197,7 @@ export default function PlanExport({ canEdit = false, trip, cards, days, me, onP
         <ExportIcon size={18} /> Save or share
       </button>
       {open && (
-        <ul className="plan-export-menu" role="menu" aria-label="Export the plan">
+        <ul className="plan-export-menu" role="menu" ref={intoView} aria-label="Export the plan">
           {choices.map(([key, label, hint, Icon]) => (
             <li key={key} role="none">
               <button type="button" role="menuitem" onClick={() => choose(key)}>

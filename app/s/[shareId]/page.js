@@ -13,8 +13,10 @@ export default async function SharePage({ params }) {
   const trip = await getTripByShareId(shareId);
   if (!trip) notFound();
 
-  const cards = (await listCards(trip.id)).filter((card) => card.status === "scheduled");
-  // Only pass along what the page shows. The trip's own id stays on the server.
+  // Only pass along what the page shows. The trip's own id, which opens the
+  // trip for editing, stays on the server, and so does who passed on what.
+  const cards = (await listCards(trip.id)).filter((card) => card.status === "scheduled")
+    .map((card) => ({ ...card, trip_id: undefined, skips: [], feedback: undefined }));
   const shown = {
     name: trip.name, destination: trip.destination, members: trip.members, organizer: trip.organizer,
     start_date: trip.start_date, end_date: trip.end_date, day_start: trip.day_start, day_end: trip.day_end,

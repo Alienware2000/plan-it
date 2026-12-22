@@ -123,3 +123,50 @@ input::-webkit-date-and-time-value { margin: 0; text-align: left; }
 /* ---------- dragging onto the map ---------- */
 .board-map-drop::after { content: ""; position: absolute; inset: 0; z-index: 5; border: 3px dashed var(--dusk); background: rgba(255, 255, 255, 0.35); pointer-events: none; }
 .map-drop { position: absolute; left: 50%; top: 50%; z-index: 6; margin: 0; padding: 12px 20px; border-radius: 999px; background: var(--forest); color: #fff; font-weight: 600; white-space: nowrap; transform: translate(-50%, -50%); pointer-events: none; }
+
+/* ---------- getting from one stop to the next, spelled out ---------- */
+.leg-menu { width: min(360px, calc(100vw - 16px)); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.journey { display: grid; gap: 8px; margin-top: 4px; padding: 12px 10px 8px; border-top: 1px solid var(--hairline); font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.leg-menu > .journey:first-child { margin-top: 0; border-top: 0; }
+.journey p, .journey dl, .journey dd, .journey h4 { margin: 0; }
+.journey b, .journey h4 { font-weight: 600; color: var(--ink); }
+.journey h4 { margin-top: 4px; font-size: 14px; }
+.journey-ends { display: grid; gap: 6px; }
+.journey-ends div { display: grid; grid-template-columns: 40px minmax(0, 1fr); }
+.journey-ends dt { color: var(--ink-3); }
+.journey-ends dd span { display: block; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.journey ol { display: grid; gap: 6px; margin: 0; padding: 0 0 0 20px; list-style: decimal; }
+.journey-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 600; color: var(--forest); }
+.journey-source { font-size: 12px; line-height: 16px; color: var(--ink-3); }
+.journey-source a { text-decoration: underline; }
+
+/* ---------- flights, going or not, addresses ---------- */
+.event-flight { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.event-flight .btn-quiet { height: 48px; }
+.event-flight small, .event-ends small { grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.event-ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.going { min-height: 32px; padding: 0 4px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.plan-mine { font-size: 14px; }
+.plan-mine .btn-text { min-height: 32px; padding: 0 2px; text-decoration: underline; text-underline-offset: 3px; }
+.locate-open { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; text-decoration: underline; text-underline-offset: 3px; }
+.msg-body .locate { width: 100%; max-width: 420px; margin: 4px 0 0; }
+
+/* ---------- small and crowded screens ---------- */
+
+/* "Into it" sits on the side the card leaves last, so it can be read while swiping. */
+.stamp-like { right: auto; left: 16px; top: 48px; }
+html { overflow-x: clip; }
+.bank-people { flex: none; padding-left: 6px; }
+.bank-more { display: grid; place-items: center; min-width: 30px; height: 30px; margin-left: -6px; padding: 0 7px; border-radius: 999px; background: var(--sunk); box-shadow: 0 0 0 2px var(--bg); font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.sheet { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.people-who strong { flex-wrap: wrap; gap: 2px 8px; min-width: 0; overflow-wrap: anywhere; }
+.composer-row textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A phone held sideways: the vote card keeps its height and the page scrolls. */
+@media (max-height: 480px) {
+  .voting { height: auto; min-height: calc(100dvh - var(--top-height)); }
+  .deck-stack { flex: none; height: 360px; }
+}
+.plan-export-menu { scroll-margin: 16px; }
+@media (min-width: 1000px) { .view-plan .toast { top: auto; bottom: 24px; } } /* clear of the map's day buttons */
+.lock-warning-top, .ghost-line { margin-top: 12px; }
+.idea-meta { flex-wrap: wrap; row-gap: 4px; }

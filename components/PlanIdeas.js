@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { CATEGORY_LABELS, formatSpan } from "@/lib/cards";
 import { HeartIcon, PlusIcon } from "./Icons";
 import { MoveMenu, whyLeftOut } from "./PlanDays";
+import { firstLetter } from "./People";
 
 // The small pin on the "see it on the map" button.
 export function PinIcon({ size = 16 }) {
@@ -46,14 +47,17 @@ export default function PlanIdeas({ bank, days, onMove, onTry, tryingId, suggest
     .sort(SORTS[sort]);
 
   // Lets the calendar accept rows dragged out of this list.
+  // This is set up once and kept: the page loads the trip again every few
+  // seconds, and setting it up again in the middle of a drag would lose the drag.
+  const canDrag = Boolean(onMove);
   useEffect(() => {
-    if (!onMove || !list.current) return;
+    if (!canDrag || !list.current) return;
     const draggable = new Draggable(list.current, {
       itemSelector: ".idea-row",
-      eventData: (row) => ({ title: row.dataset.name, duration: { minutes: Number(row.dataset.minutes) }, create: false }),
+      eventData: (row) => ({ title: row.dataset.name, duration: { minutes: Number(row.dataset.minutes) }, create: false, backgroundColor: "#FFFFFF", borderColor: "#0F3D2A", textColor: "#1A1A1A" }),
     });
     return () => draggable.destroy();
-  }, [onMove]);
+  }, [canDrag]);
 
   // A row let go over the map is shown there instead of being added.
   useEffect(() => {
@@ -115,7 +119,7 @@ export default function PlanIdeas({ bank, days, onMove, onTry, tryingId, suggest
             {card.image_url
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={card.image_url} alt="" className="idea-photo" draggable={false} />
-              : <span className="idea-photo idea-letter">{card.name.slice(0, 1)}</span>}
+              : <span className="idea-photo idea-letter">{firstLetter(card.name)}</span>}
             <div className="stop-text event-open" role="button" tabIndex={0} aria-label={`${card.name}. Open details.`}
               onClick={() => onOpen?.(card)} onKeyDown={(event) => { if (event.key === "Enter") onOpen?.(card); }}>
               <strong>{card.name}</strong>

@@ -35,6 +35,7 @@ export default function WhoAreYou({ trip, names, organizer, me, signIn, onPick, 
       await onAdded(result.name);
     } catch (problem) {
       setError(problem.message === "Failed to fetch" ? "No connection. Check the internet and try again." : problem.message);
+    } finally {
       setSaving(false);
     }
   }

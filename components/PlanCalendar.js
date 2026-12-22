@@ -189,6 +189,12 @@ export default function PlanCalendar({
   }
 
   const firstDay = days[start];
+  // While a day is played on a laptop, the calendar scrolls along to the stop on the map.
+  useEffect(() => {
+    if (playing == null || !activeId || window.innerWidth < 1000) return;
+    grid.current?.querySelector(".cal-stop.on")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [playing, activeId]);
+
   const lastDay = days[start + span - 1];
   const stopCount = days.slice(start, start + span).reduce((sum, day) => sum + countStops(day), 0);
   const title = span === 1 ? weekdayName(firstDay.date) : `${shortDay(firstDay.date)} to ${shortDay(lastDay.date)}`;
@@ -488,10 +494,10 @@ export default function PlanCalendar({
         {onAdd && (
           <button type="button" className="event-plus" aria-label="Add a stay, flight or booking" title="Add a stay, flight or booking" onClick={() => onAdd(start)}><PlusIcon size={16} /> Add</button>
         )}
-        <div className="cal-step">
+        {days.length > span && <div className="cal-step">
           <button type="button" aria-label="Earlier days" title="Earlier days" disabled={start === 0} onClick={() => show(span, start - span)}><Arrow back /></button>
           <button type="button" aria-label="Later days" title="Later days" disabled={start >= last} onClick={() => show(span, start + span)}><Arrow /></button>
-        </div>
+        </div>}
       </header>
       <div className="cal-grid" ref={grid}>
     <FullCalendar
