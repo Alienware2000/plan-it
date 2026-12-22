@@ -262,6 +262,7 @@ lib/                      logic with no interface
   google.js               "Continue with Google" (optional)
   places.js               Google Places lookups (optional)
   photos.js, photo-pick.js  finding a photo and letting Claude choose it
+  maps-link.js            the "Open in Google Maps" link on a card
   use-escape.js           the Escape key closes a sheet
   recent.js, copy.js      in the browser: the trips opened on this device, copying a link
   whatsapp.js             reading WhatsApp's export format (iPhone and Android)

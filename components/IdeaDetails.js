@@ -9,7 +9,8 @@ import { useEffect } from "react";
 import { CATEGORY_LABELS, formatSpan, formatTime, usualHours } from "@/lib/cards";
 import { linkSource } from "@/lib/links";
 import { listNames } from "@/lib/people";
-import { CloseIcon, HeartIcon } from "./Icons";
+import { mapsLink } from "@/lib/maps-link";
+import { CloseIcon, HeartIcon, PinIcon } from "./Icons";
 import LocateForm from "./LocateForm";
 import { Avatar } from "./People";
 import Photo from "./Photo";
@@ -68,6 +69,7 @@ export default function IdeaDetails({ trip, card, me, onVote, onChanged, onClose
             ))}
           </dl>
 
+          <a className="maps-link" href={mapsLink(card, trip.destination)} target="_blank" rel="noreferrer"><PinIcon size={16} /> Open in Google Maps</a>
           {me && <LocateForm card={card} tripId={trip.id} me={me} onDone={onChanged} />}
 
           <p className="idea-detail-by">

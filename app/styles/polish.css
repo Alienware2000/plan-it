@@ -170,3 +170,4 @@ html { overflow-x: clip; }
 @media (min-width: 1000px) { .view-plan .toast { top: auto; bottom: 24px; } } /* clear of the map's day buttons */
 .lock-warning-top, .ghost-line { margin-top: 12px; }
 .idea-meta { flex-wrap: wrap; row-gap: 4px; }
+.maps-link { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 44px; font-weight: 600; color: var(--forest); text-decoration: underline; text-underline-offset: 3px; }

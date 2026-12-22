@@ -29,6 +29,7 @@ import {
   formatTime, guestsOf, isPlanOnly, organizerOf, timeToMinutes,
 } from "@/lib/cards";
 import { dayColor } from "@/lib/itinerary";
+import { mapsLink } from "@/lib/maps-link";
 import { listNames } from "@/lib/people";
 import { timeValue } from "./EventForm";
 import { BedIcon, CalendarIcon, ClockIcon, CloseIcon, CopyIcon, EditIcon, LinkIcon, LockIcon, PeopleIcon, PinIcon, PlaneIcon, TagIcon, TrashIcon, UnlockIcon } from "./Icons";
@@ -114,6 +115,7 @@ function WhenForm({ days, card, withLength, timeOptional, label, busyLabel, onSu
 
 export default function StopDetails({ card, trip, days, me, canEdit, conflicts = [], suggestions = [], plan = {}, onEdit, onClose }) {
   useEscape(onClose);
+  const maps = mapsLink(card, trip.destination);
   const [mode, setMode] = useState(null);   // null, "move", "duplicate", "suggest" or "remove"
   const [busy, setBusy] = useState("");     // the button that is working right now
   const [error, setError] = useState("");
@@ -220,6 +222,7 @@ export default function StopDetails({ card, trip, days, me, canEdit, conflicts =
             )}
           </dl>
 
+          {maps && <a className="maps-link" href={maps} target="_blank" rel="noreferrer"><PinIcon size={16} /> Open in Google Maps</a>}
           {/* A flight has no single spot. Everything else belongs on the map. */}
           {plan.refresh && card.kind !== "flight" && (canEdit || !isPlanOnly(card)) && (
             <LocateForm card={card} tripId={trip.id} me={me} onDone={plan.refresh} />
