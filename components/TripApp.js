@@ -189,18 +189,28 @@ export default function TripApp({ tripId, checkoutUrl }) {
   // keeps "--phone-vh" equal to the height that can really be seen, so the
   // chat ends exactly above the keyboard and the message box is never
   // covered (see "phone layout" in app/styles/people.css).
+  //
+  // iPhone Safari also slides the whole page up when the keyboard opens,
+  // which would push the tabs and the chat off the top of the screen. So
+  // while the keyboard is up on the chat, the page is held at its top.
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const fit = () => {
       document.documentElement.style.setProperty("--phone-vh", `${Math.round(viewport.height)}px`);
-      // With the keyboard up, keep the top of the page (and so the chat) in view.
-      if (viewport.height < window.innerHeight - 120 && document.querySelector(".view-chat")) window.scrollTo(0, 0);
+      // The keyboard is up when much less than the full page height can be
+      // seen. (Zooming in with two fingers also shows less, so that is ruled out.)
+      const keyboardUp = viewport.scale < 1.05 && viewport.height < document.documentElement.clientHeight - 120;
+      if (keyboardUp && window.scrollY !== 0 && document.querySelector(".view-chat")) window.scrollTo(0, 0);
     };
     fit();
     viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    window.addEventListener("scroll", fit, { passive: true });
     return () => {
       viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+      window.removeEventListener("scroll", fit);
       document.documentElement.style.removeProperty("--phone-vh");
     };
   }, []);
