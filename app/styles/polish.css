@@ -172,3 +172,6 @@ html { overflow-x: clip; }
 .idea-meta { flex-wrap: wrap; row-gap: 4px; }
 .maps-link { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 44px; font-weight: 600; color: var(--forest); text-decoration: underline; text-underline-offset: 3px; }
 .event-prefill .chip.on { background: var(--forest); color: #fff; }
+.flight-choices { grid-column: 1 / -1; display: grid; gap: 6px; padding: 12px; border-radius: 16px; background: var(--tint-forest); font-size: 14px; }
+.flight-choices button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px; border-radius: 12px; background: var(--surface); text-align: left; }
+.flight-choices svg { flex: none; }

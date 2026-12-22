@@ -251,7 +251,7 @@ lib/                      logic with no interface
   itinerary.js            builds and re-times the plan (rules, no AI)
   plan-changes.js         saves a change to the plan (move, place, remove)
   going.js                who is going to a stop, and the plan as one person sees it
-  flights.js              a flight number turned into two airports (from adsbdb.com)
+  flights.js              the flights a number may be, from two free public lists
   suggestions.js          friends' suggested changes, in words
   travel.js               travel time estimates: walk, transit, drive, bike
   plan-summary.js         the plan as plain days and stops, for every export

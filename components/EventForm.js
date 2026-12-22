@@ -65,6 +65,7 @@ export default function EventForm({ trip, days, card = null, start = null, stays
   const [number, setNumber] = useState(card?.flight?.number || "");
   const [airline, setAirline] = useState(card?.flight?.airline || "");
   const [finding, setFinding] = useState(false);
+  const [choices, setChoices] = useState([]); // the flights a number may be, when there are several
   const [found, setFound] = useState("");     // what the flight number turned out to be, or why not
   const [guests, setGuests] = useState(Array.isArray(card?.guests) && card.guests.length > 0 ? card.guests : trip.members);
   const [notes, setNotes] = useState(card?.notes || "");
@@ -73,7 +74,7 @@ export default function EventForm({ trip, days, card = null, start = null, stays
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const asked = useRef("");      // the flight number that was looked up last
+  const asked = useRef(card?.flight?.number || "");      // the flight number that was looked up last
   const autoName = useRef("");   // the title the flight number wrote, so a second one may replace it
   const isStay = own && kind === "stay";
   const isFlight = own && kind === "flight";
@@ -111,6 +112,33 @@ export default function EventForm({ trip, days, card = null, start = null, stays
     if (stay.attachment_link) setLink(stay.attachment_link);
   }
 
+  // Another number is another flight, so the airports the last one filled in go.
+  function changeNumber(typed) {
+    setNumber(typed);
+    setChoices([]);
+    if (leaves.code) setLeaves({ name: "" });
+    if (lands.code) setLands({ name: "" });
+  }
+
+  // Puts a flight in the form, and answers its title.
+  function pickFlight(flight) {
+    setNumber(flight.number);
+    asked.current = flight.number;
+    setAirline(flight.airline);
+    setLeaves(flight.from);
+    setLands(flight.to);
+    setChoices([]);
+    setError("");
+    let title = name.trim();
+    if (!title || name === autoName.current) {
+      title = `${flight.number} ${flight.from.city || flight.from.code} to ${flight.to.city || flight.to.code}`;
+      autoName.current = title;
+      setName(title);
+    }
+    setFound(`${flight.from.code} to ${flight.to.code}. Check it against your ticket, you can change it below. Then add the times.`);
+    return title;
+  }
+
   // Fills in both airports from the flight number, and answers { flight, title } or { problem }.
   async function findFlight() {
     if (!number.trim()) {
@@ -118,25 +146,19 @@ export default function EventForm({ trip, days, card = null, start = null, stays
       return { problem: "Type the flight number first, like BA117." };
     }
     asked.current = number;
+    setChoices([]);
     setFinding(true);
     setFound("");
     try {
       const response = await fetch(`/api/trips/${trip.id}/flight?number=${encodeURIComponent(number.trim())}`);
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
-      const { flight } = result;
-      setNumber(flight.number);
-      setAirline(flight.airline);
-      setLeaves(flight.from);
-      setLands(flight.to);
-      let title = name.trim();
-      if (!title || name === autoName.current) {
-        title = `${flight.number} ${flight.from.city || flight.from.code} to ${flight.to.city || flight.to.code}`;
-        autoName.current = title;
-        setName(title);
+      if (result.flights.length > 1) {
+        setChoices(result.flights);
+        setFound("");
+        return { problem: "Pick your flight from the list, or fill in From and To yourself." };
       }
-      setFound(`${flight.airline || "Flight"} ${flight.number}. Now add the times from your ticket.`);
-      return { flight, title };
+      return { flight: result.flight, title: pickFlight(result.flight) };
     } catch (problem) {
       const words = problem.message === "Failed to fetch" ? "No connection. Check the internet and try again." : problem.message;
       setFound(words);
@@ -241,12 +263,23 @@ export default function EventForm({ trip, days, card = null, start = null, stays
               <div className="event-flight">
                 <label className="event-field">
                   <span>Flight number <em>fills in the rest</em></span>
-                  <input type="text" value={number} onChange={(e) => setNumber(e.target.value)} maxLength={10} placeholder="BA117" autoCapitalize="characters" autoCorrect="off"
+                  <input type="text" value={number} onChange={(e) => changeNumber(e.target.value)} maxLength={10} placeholder="BA117" autoCapitalize="characters" autoCorrect="off"
                     onBlur={() => { if (number.trim().length > 2 && number !== asked.current) findFlight(); }}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findFlight(); } }} />
                 </label>
                 <button type="button" className="btn-quiet" onClick={findFlight} disabled={finding}>{finding ? "Looking" : "Fill in the airports"}</button>
                 {found && <small role="status">{found}</small>}
+                {choices.length > 0 && (
+                  <div className="flight-choices" role="group" aria-label="Which flight is yours?">
+                    <b>Which one is yours?</b>
+                    {choices.map((flight) => (
+                      <button key={flight.from.code + flight.to.code} type="button" onClick={() => pickFlight(flight)}>
+                        <PlaneIcon size={16} /> <span><b>{flight.from.code} to {flight.to.code}</b> {flight.from.city} to {flight.to.city}</span>
+                      </button>
+                    ))}
+                    <small>None of these? Fill in From and To below.</small>
+                  </div>
+                )}
               </div>
             )}
 
