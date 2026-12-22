@@ -37,6 +37,9 @@ export function timeValue(minutes) {
 
 const dayName = (day) => day.date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 
+// "BA117 London to New York"
+const flightTitle = ({ number, from, to }) => `${number} ${from.city || from.code} to ${to.city || to.code}`;
+
 export default function EventForm({ trip, days, card = null, start = null, stays = [], onSave, onClose }) {
   const editing = Boolean(card);
   // An event, stay or flight is the organizer's own, so its title, type and place can change.
@@ -75,7 +78,7 @@ export default function EventForm({ trip, days, card = null, start = null, stays
   const [error, setError] = useState("");
 
   const asked = useRef(card?.flight?.number || "");      // the flight number that was looked up last
-  const autoName = useRef("");   // the title the flight number wrote, so a second one may replace it
+  const autoName = useRef(card?.flight?.from && card.flight.to ? flightTitle(card.flight) : "");   // the title the flight number wrote, so a second one may replace it
   const isStay = own && kind === "stay";
   const isFlight = own && kind === "flight";
   // The trip's other stays, offered as a shortcut when adding or editing a stay.
@@ -112,10 +115,11 @@ export default function EventForm({ trip, days, card = null, start = null, stays
     if (stay.attachment_link) setLink(stay.attachment_link);
   }
 
-  // Another number is another flight, so the airports the last one filled in go.
+  // Another number is another flight, so the airports and title the last one filled in go.
   function changeNumber(typed) {
     setNumber(typed);
     setChoices([]);
+    if (name && name === autoName.current) setName("");
     if (leaves.code) setLeaves({ name: "" });
     if (lands.code) setLands({ name: "" });
   }
@@ -131,7 +135,7 @@ export default function EventForm({ trip, days, card = null, start = null, stays
     setError("");
     let title = name.trim();
     if (!title || name === autoName.current) {
-      title = `${flight.number} ${flight.from.city || flight.from.code} to ${flight.to.city || flight.to.code}`;
+      title = flightTitle(flight);
       autoName.current = title;
       setName(title);
     }
@@ -262,7 +266,7 @@ export default function EventForm({ trip, days, card = null, start = null, stays
             {isFlight && (
               <div className="event-flight">
                 <label className="event-field">
-                  <span>Flight number <em>fills in the rest</em></span>
+                  <span>Flight number <em>if you have it</em></span>
                   <input type="text" value={number} onChange={(e) => changeNumber(e.target.value)} maxLength={10} placeholder="BA117" autoCapitalize="characters" autoCorrect="off"
                     onBlur={() => { if (number.trim().length > 2 && number !== asked.current) findFlight(); }}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findFlight(); } }} />
