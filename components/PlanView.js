@@ -516,7 +516,7 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
               <button type="button" className="btn-text" onClick={() => setEverything(!everything)}>{everything ? "Show only mine" : "Show everyone's"}</button>
             </p>
           )}
-          {change && <p className="plan-last">Last change: {change.member === me ? "you" : change.member} {toMe(change.text)}.</p>}
+          {change && <p className="plan-last">Last change: {change.member === me ? `you ${change.text.replace(/^is not/, "are not")}` : `${change.member} ${toMe(change.text)}`}.</p>}
         </div>
         {canEdit ? (
           <div className="plan-actions">
