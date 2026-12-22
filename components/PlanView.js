@@ -14,7 +14,6 @@
 // (the place is closed then, or the stop is a locked reservation), and the
 // reason is always shown.
 
-import { copyText } from "@/lib/copy";
 import { useEffect, useState } from "react";
 import { formatSpan, formatTime, isIdea, organizerOf } from "@/lib/cards";
 import { countDays, daysFromCards, findConflicts, isFixed } from "@/lib/itinerary";
@@ -22,7 +21,7 @@ import { listNames } from "@/lib/people";
 import { SHOW_DAY_EVENT, suggestionLine } from "@/lib/suggestions";
 import { MODE_LABELS } from "@/lib/travel";
 import EventForm from "./EventForm";
-import { LinkIcon, LockIcon, PlusIcon, UndoIcon } from "./Icons";
+import { LockIcon, PlusIcon, UndoIcon } from "./Icons";
 import PhotoFan from "./PhotoFan";
 import PlanBoard from "./PlanBoard";
 import PlanExport from "./PlanExport";
@@ -47,11 +46,10 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
   const [fresh, setFresh] = useState(false);  // true just after a build, so the days animate in
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(null);   // short message after a change: { text, undo }
-  const [copied, setCopied] = useState(false);
   const [adding, setAdding] = useState(false); // the "Add event" form, before the first plan
   const [openId, setOpenId] = useState(null);  // before the first plan: the fixed stop whose details are open
   const [editing, setEditing] = useState(false); // ... and whether its edit form is open
-  const [confirming, setConfirming] = useState(false); // the "Rebuild from votes?" question
+  const [confirming, setConfirming] = useState(false); // the "Remake the plan from votes?" question
 
   async function generate() {
     const again = Boolean(trip.planned_at);
@@ -73,7 +71,7 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
       await onChanged();
       setFresh(true);
       setTimeout(() => setFresh(false), 1200);
-      if (again) say("The plan is rebuilt from the votes. Reservations, events, stays and flights stayed where they were.", () => putBack(before), true);
+      if (again) say("The plan is remade from the votes. Reservations, events, stays and flights stayed where they were.", () => putBack(before), true);
     } catch (problem) {
       setError(problem.message || "The plan could not be built. Try again.");
     } finally {
@@ -93,7 +91,7 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       await onChanged();
-      say("The plan is back the way it was before the rebuild.");
+      say("The plan is back the way it was before.");
     } catch (problem) {
       say(problem.message || "That could not be undone.");
     }
@@ -209,7 +207,7 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
     const card = cards.find((c) => c.id === body.cardId);
     const problem = await ask("stops", body, "PATCH");
     if (!problem && body.reserved !== undefined && Object.keys(body).length === 2) {
-      say(body.reserved ? `${card.name} is locked. It stays put, and a rebuild plans around it.` : `${card.name} is unlocked. You can move it again.`);
+      say(body.reserved ? `${card.name} is locked. It stays put, and remaking the plan works around it.` : `${card.name} is unlocked. You can move it again.`);
     } else if (!problem) {
       say(`${body.name || card.name} is saved.`);
     }
@@ -267,6 +265,15 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
     return problem;
   }
 
+  // A member dropped a stop or an idea on the calendar: that is a suggestion for
+  // that day and time. It answers false, so the block goes back to where it was
+  // and the suggestion shows as a dashed block where it was dropped.
+  async function suggestTo(cardId, dayIndex, atMinute) {
+    const problem = await suggestAt(cardId, dayIndex, atMinute);
+    if (problem) say(problem);
+    return false;
+  }
+
   // A member picked a day in the Suggest menu, or dragged a stop to a day.
   async function suggest(cardId, dayIndex) {
     const card = cards.find((c) => c.id === cardId);
@@ -291,8 +298,8 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
 
   // What this person may do to a stop. The details card offers what is here.
   let plan = {};
-  if (canEdit) plan = { say, place, edit, create, duplicate, remove, setLeg, feedback, approve, decline };
-  else if (me) plan = { say, feedback, suggestAt, decline };
+  if (canEdit) plan = { refresh: onChanged, say, place, edit, create, duplicate, remove, setLeg, feedback, approve, decline };
+  else if (me) plan = { refresh: onChanged, say, feedback, suggestAt, decline };
 
   // Moves a card to another day (dayIndex) or out of the plan (null).
   async function move(cardId, dayIndex) {
@@ -352,12 +359,6 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
     }
   }
 
-  async function copyShareLink() {
-    if (!(await copyText(`${window.location.origin}/s/${trip.share_id}`))) return;
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
   // Votes are counted over the ideas only (not events, stays, flights or duplicates).
   const ideas = cards.filter(isIdea);
   const liked = ideas.filter((card) => card.likes.length > 0).length;
@@ -372,8 +373,10 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
   const everyone = trip.members.length;
   const waitingOn = trip.members.filter((name) => votesOf(name) === 0);
   const midway = trip.members.filter((name) => votesOf(name) > 0 && votesOf(name) < ideas.length);
-  let whoVoted = `All ${everyone} have voted on every idea.`;
-  if (waitingOn.length > 0) {
+  let whoVoted = everyone === 1 ? "You have voted on every idea." : `All ${everyone} have voted on every idea.`;
+  if (everyone === 1 && votesOf(trip.members[0]) < ideas.length) {
+    whoVoted = "You still have ideas left to vote on.";
+  } else if (waitingOn.length > 0) {
     whoVoted = `${everyone - waitingOn.length} of ${everyone} have started voting. ${listNames(waitingOn)} ${waitingOn.length === 1 ? "hasn't" : "haven't"} yet.`;
   } else if (midway.length === everyone) {
     whoVoted = `All ${everyone} have started voting. Nobody has been through every idea yet.`;
@@ -440,7 +443,7 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
             </button>
             <button className="btn-quiet" onClick={() => setAdding(true)}><PlusIcon size={18} /> Add a stay, flight or event</button>
             {liked > 0 && waitingOn.length > 0 && (
-              <p className="plan-later">You can make the plan now and rebuild when more votes come in.</p>
+              <p className="plan-later">You can make the plan now and remake it when more votes come in.</p>
             )}
             {liked === 0 && (ideas.length === 0
               ? <button className="btn-text" onClick={onAddIdea}>Add ideas first</button>
@@ -484,19 +487,16 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
             {stopCount} {stopCount === 1 ? "stop" : "stops"} over {days.length} {days.length === 1 ? "day" : "days"}. Tap a stop for its details.{" "}
             {canEdit
               ? "Drag it, or use Move, to change the plan. A stop with a lock is a reservation and stays put."
-              : `${organizer} is the organizer and makes the changes. Tap a stop to suggest one.`}
+              : `Want a change? Drag a stop to a new time, or press Suggest. ${organizer} is the organizer and decides.`}
           </p>
-          <p className="plan-voted">{whoVoted}{canEdit && waitingOn.length > 0 ? " Rebuild when more votes come in." : ""}</p>
+          <p className="plan-voted">{whoVoted}{canEdit && waitingOn.length > 0 ? " Remake it when more votes come in." : ""}</p>
           {change && <p className="plan-last">Last change: {change.member === me ? "you" : change.member} {toMe(change.text)}.</p>}
         </div>
         {canEdit ? (
           <div className="plan-actions">
-            <button className="btn" onClick={copyShareLink}>
-              <LinkIcon size={18} /> {copied ? "Copied" : "Copy share link"}
-            </button>
             {exportButton}
             <button className="btn-quiet" onClick={() => setConfirming(true)} disabled={building} title="Plans the voted ideas again. Reservations, events, stays and flights stay where they are.">
-              {building ? STAGES[stage] : "Rebuild from votes"}
+              {building ? STAGES[stage] : "Remake from votes"}
             </button>
           </div>
         ) : (
@@ -540,7 +540,18 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
   return (
     <>
       <PlanBoard trip={trip} days={days} bank={bank} me={me} canEdit={canEdit} plan={plan} suggestions={shownSuggestions}
-        onMove={canEdit ? move : me ? suggest : undefined} suggesting={!canEdit} onMoveTo={canEdit ? moveTo : undefined} onResize={canEdit ? resize : undefined} head={head} fresh={fresh}>
+        onMove={canEdit ? move : me ? suggest : undefined} suggesting={!canEdit} onMoveTo={canEdit ? moveTo : me ? suggestTo : undefined} onResize={canEdit ? resize : undefined} head={head} fresh={fresh}>
+        <details className="rules">
+          <summary>What the buttons do</summary>
+          <ul className="rules-buttons">
+            <li><b>Play</b> moves along the map from stop to stop, so you can see how the trip goes.</li>
+            {canEdit && <li><b>Add</b> puts in something nobody votes on: a stay, a flight, a booking.</li>}
+            <li><b>{canEdit ? "Move" : "Suggest"}</b> {canEdit ? "puts a stop on another day, or takes it out of the plan." : `asks ${organizer} to change a stop. Nothing moves until they approve it.`}</li>
+            <li><b>Save or share</b> makes a PDF or a video of the plan{canEdit ? ", posts it in the group chat here, or copies a link for people who are not on the trip. They can look but not change anything" : ""}. Friends who are coming use the trip link from Invite friends.</li>
+            {canEdit && <li><b>Remake from votes</b> plans the ideas again using the latest votes. It asks first, and you can undo it.</li>}
+            <li><b>Show</b> chooses what sits next to the map: the ideas that are not in the plan, or the calendar.</li>
+          </ul>
+        </details>
         <details className="rules">
           <summary>How this plan was made</summary>
           <ol>
@@ -549,25 +560,25 @@ export default function PlanView({ trip, cards, messages = [], activity = {}, me
             <li>Starting from the most liked, each idea joins the day whose other stops are closest to it, leaning towards emptier days so the trip stays even.</li>
             <li>Lunch starts between 11 and 2:30. Dinner starts any time from 5 PM and is over by 10 PM. Bars and karaoke start at 6 PM or later.</li>
             <li>Within a day, stops are put in the order with the least travel where every place is open when you arrive.</li>
-            <li>Travel time is an estimate from the distance: short hops are walked, longer ones go by transit. Tap a travel chip to pick walk, transit, drive or bike for that leg. The choice is kept through a rebuild.</li>
+            <li>Travel time is an estimate from the distance: short hops are walked, longer ones go by transit. Tap a travel chip to pick walk, transit, drive or bike for that leg. The choice is kept when the plan is remade.</li>
             <li>A day runs from {formatTime(trip.day_start)} to {formatTime(trip.day_end)}, holds at most six stops and two meals.</li>
             <li>Two stops swap days whenever that cuts the travel.</li>
             <li>Each day is scored by how much of it is spoken for: light, balanced or packed.</li>
             <li>These rules are for the planner, not for you. When you move a stop yourself it goes where you put it, and the stops in its way move later. A move is only refused when the place is closed then, or the stop is a locked reservation.</li>
-            <li>A stop you placed keeps its time through later changes, until you rebuild from votes. A reservation keeps it through a rebuild too.</li>
+            <li>A stop you placed keeps its time through later changes, until you remake the plan from votes. A reservation keeps it even then.</li>
           </ol>
         </details>
       </PlanBoard>
-      {/* Rebuilding replaces the changes made by hand, so it asks first. */}
+      {/* Remaking the plan replaces the changes made by hand, so it asks first. */}
       {confirming && (
         <div className="stop-detail-back" onPointerDown={(e) => { if (e.target === e.currentTarget) setConfirming(false); }}>
-          <section className="stop-detail event-form" role="dialog" aria-modal="true" aria-label="Rebuild the plan from votes?">
-            <header className="event-head"><h2>Rebuild from votes?</h2></header>
+          <section className="stop-detail event-form" role="dialog" aria-modal="true" aria-label="Remake the plan from votes?">
+            <header className="event-head"><h2>Remake the plan from votes?</h2></header>
             <p className="event-ask">The voted ideas are planned again from scratch. Stops you moved by hand go back to where the planner puts them. If it is not what you wanted, press Undo on the message that follows.</p>
             <p className="event-ask">Reservations, events, stays, flights and the ways you chose to travel stay exactly as they are.</p>
             <div className="event-actions">
               <button type="button" className="btn-quiet" onClick={() => setConfirming(false)}>Keep this plan</button>
-              <button type="button" className="btn" onClick={() => { setConfirming(false); generate(); }}>Rebuild</button>
+              <button type="button" className="btn" onClick={() => { setConfirming(false); generate(); }}>Remake it</button>
             </div>
           </section>
         </div>

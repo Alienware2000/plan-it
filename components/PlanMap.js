@@ -187,13 +187,16 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
   // ----- an idea being tried on the map -----
   // For each day, the planned stop closest to the idea and how long the trip is.
   const reach = !trying ? [] : days.map((day) => {
-    const stops = day.stops.filter(located);
+    // (a place we could not find has no distance to anything, but still gets its days)
+    const stops = located(trying) ? day.stops.filter((card) => located(card) && card.id !== trying.id) : [];
     if (stops.length === 0) return { day, stop: null };
     const stop = stops.reduce((best, card) => (distanceKm(trying, card) < distanceKm(trying, best) ? card : best));
     const leg = legBetween(trying, stop);
     return { day, stop, km: leg.km, minutes: leg.minutes, mode: leg.mode };
   });
   const closest = reach.filter((r) => r.stop).sort((a, b) => a.km - b.km)[0] || null;
+  // The day it is on now, when it is a stop that was dragged here from the calendar.
+  const tryingFrom = trying?.status === "scheduled" ? days.find((day) => day.index === trying.day_index) : null;
   const closestKey = closest ? `${closest.day.index}:${closest.stop.id}` : "";
 
   // Its pin (dashed, so it reads as "not in the plan yet") and a dashed line to the closest stop.
@@ -208,7 +211,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
       ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[trying.lng, trying.lat], [closest.stop.lng, closest.stop.lat]] } }]
       : [];
     map.getSource("try").setData({ type: "FeatureCollection", features: line });
-    if (!trying) return;
+    if (!trying || !located(trying)) return;
 
     const pin = document.createElement("div");
     pin.className = "pin pin-try";
@@ -253,6 +256,7 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
     const padding = wide && !short ? { top: 96, bottom: 70, left: 70, right: 110 } : { top: 64, bottom: 36, left: 44, right: 96 };
 
     // An idea is being tried: show it together with the day it is closest to.
+    if (trying && !located(trying)) return;
     if (trying) {
       const around = new libRef.current.LngLatBounds();
       around.extend([trying.lng, trying.lat]);
@@ -295,15 +299,17 @@ export default function PlanMap({ days, focusDay, activeId, hoverId, changed = {
           <div className="try-text">
             <strong>{trying.name}</strong>
             <span>
-              {closest
-                ? `Not in the plan yet. Closest to ${closest.stop.name} on ${weekday(closest.day)}: ${legText(closest.minutes, closest.mode)}.`
-                : "Not in the plan yet."}
+              {!located(trying)
+                ? "We could not find where this is, so it has no pin yet. You can still pick its day."
+                : closest
+                ? `${tryingFrom ? `On ${weekday(tryingFrom)} now.` : "Not in the plan yet."} Closest to ${closest.stop.name} on ${weekday(closest.day)}: ${legText(closest.minutes, closest.mode)}.`
+                : tryingFrom ? `On ${weekday(tryingFrom)} now.` : "Not in the plan yet."}
             </span>
           </div>
           <button className="try-close" onClick={onStopTrying} aria-label="Close">×</button>
           <div className="try-days" role="group" aria-label={suggesting ? "Suggest a day" : "Add to a day"}>
-            <em>{suggesting ? "Suggest for" : "Add to"}</em>
-            {reach.map((r) => (
+            <em>{suggesting ? "Suggest for" : tryingFrom ? "Move to" : "Add to"}</em>
+            {reach.filter((r) => r.day !== tryingFrom).map((r) => (
               <button key={r.day.index} className={closest && r.day.index === closest.day.index ? "on" : ""} onClick={() => onTryDay(r.day.index)}>
                 <i className="day-dot" style={{ "--day": dayColor(r.day.index) }} />
                 {weekday(r.day, "short")}

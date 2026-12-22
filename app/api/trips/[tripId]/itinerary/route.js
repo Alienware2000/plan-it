@@ -11,9 +11,10 @@
 // Each entry is { id, status, day_index, start_min, travel_min, pinned_min,
 // plan_note }, the way the Plan tab remembered the card (see PlanView).
 
-import { isIdea, organizerOf } from "@/lib/cards";
+import { isIdea } from "@/lib/cards";
 import { getTrip, listCards, noteChange, saveItinerary, updateCard } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkOrganizer } from "@/lib/organizer";
 import { generateItinerary, isFixed } from "@/lib/itinerary";
 
 // A whole number, or nothing (a card that is not on the plan has no day or time).
@@ -24,8 +25,9 @@ export async function POST(request, { params }) {
   const { member, restore } = await readBody(request).catch(() => ({}));
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
-  // Only the organizer builds the plan (going by the name they picked).
-  if (member && member !== organizerOf(trip)) return problem(`Only ${organizerOf(trip)} can make the plan.`, 403);
+  // Only the organizer builds the plan.
+  const refused = await checkOrganizer(trip, member, "make the plan");
+  if (refused) return refused;
 
   const all = await listCards(tripId);
 
@@ -47,7 +49,7 @@ export async function POST(request, { params }) {
         plan_note: typeof row.plan_note === "string" ? row.plan_note.slice(0, 300) : null,
       });
     }));
-    await noteChange(tripId, member, "put the plan back the way it was before the rebuild");
+    await noteChange(tripId, member, "put the plan back the way it was before");
     return json({ restored: rows.length });
   }
 
@@ -59,6 +61,6 @@ export async function POST(request, { params }) {
 
   const plan = generateItinerary(trip, cards, { fixed, legs: trip.legs });
   await saveItinerary(tripId, plan);
-  await noteChange(tripId, member, trip.planned_at ? "rebuilt the plan from votes" : "made the plan");
+  await noteChange(tripId, member, trip.planned_at ? "remade the plan from votes" : "made the plan");
   return json({ plan });
 }

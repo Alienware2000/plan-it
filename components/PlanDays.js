@@ -50,8 +50,8 @@ export function hopText(previous, card, legs = null) {
 // The planner notes its reason on the card when it leaves one out (plan_note).
 export function whyLeftOut(card) {
   const note = card.plan_note || "";
-  if (note === "Location not confirmed") return "Left out: we could not find where this is. You can still place it by hand.";
-  if (note === "Days are full") return "Left out: the days were full. You can still place it by hand.";
+  if (note === "Location not confirmed") return "Left out: we could not find it on the map. Tap to add its address.";
+  if (note === "Days are full") return "Left out: the days were full.";
   if (note === "Closed on every day of the trip") return "Left out: it is closed on every day of the trip.";
   if (note === "Too long for its opening hours") return "Left out: the visit is longer than its opening hours.";
   return note;
@@ -112,10 +112,10 @@ function Day({ day, days, onMove, suggesting, drag, board }) {
         <div className="day-tools">
           <span className="score" title="How much of the day is spoken for">{SCORE_LABELS[day.score]}</span>
           {board.add && (
-            <button className="play" aria-label={`Add an event on ${weekdayName(day.date)}`} title="Add an event" onClick={() => board.add(day.index)}><PlusIcon size={18} /></button>
+            <button className="play" aria-label={`Add a stay, flight or booking on ${weekdayName(day.date)}`} title="Add a stay, flight or booking" onClick={() => board.add(day.index)}><PlusIcon size={16} /> <span>Add</span></button>
           )}
           {canPlay && (
-            <button className={playing ? "play on" : "play"} aria-label={playing ? "Stop playing" : `Play ${weekdayName(day.date)} on the map`} onClick={() => (playing ? board.stopPlaying() : board.play(day))}>
+            <button className={playing ? "play on" : "play"} aria-label={playing ? "Stop playing" : `Play ${weekdayName(day.date)} on the map`} title={playing ? "Stop" : "Watch this day on the map, stop by stop"} onClick={() => (playing ? board.stopPlaying() : board.play(day))}>
               {playing ? <><StopIcon size={16} /> <span>Stop</span></> : <><PlayIcon size={16} /> <span>Play</span></>}
             </button>
           )}
@@ -231,9 +231,9 @@ export default function PlanDays({ days, bank = [], onMove, suggesting, board })
         {days.map((day) => <Day key={day.index} day={day} days={days} onMove={onMove} suggesting={suggesting} drag={drag} board={board} />)}
       </div>
 
-      {/* Add event sits above the ideas that are not in the plan. */}
+      {/* This button sits above the ideas that are not in the plan. */}
       {board.add && (
-        <button type="button" className="btn-quiet event-add" onClick={() => board.add()}><PlusIcon size={18} /> Add event</button>
+        <button type="button" className="btn-quiet event-add" onClick={() => board.add()}><PlusIcon size={18} /> Add a stay, flight or booking</button>
       )}
 
       {onMove && (bank.length > 0 || dragCard) && (

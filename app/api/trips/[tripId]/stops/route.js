@@ -20,6 +20,7 @@
 import { KINDS, formatTime, isPlanOnly, organizerOf } from "@/lib/cards";
 import { createPlanEvent, duplicateCard, getTrip, listCards, noteChange, updateCard } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkOrganizer } from "@/lib/organizer";
 import { countDays, dayDate, placeCard } from "@/lib/itinerary";
 import { findPlace, findPlaceFree, placesIsConfigured } from "@/lib/places";
 import { applyPlacement, applyRemove } from "@/lib/plan-changes";
@@ -32,7 +33,8 @@ async function start(request, params) {
   const body = await readBody(request);
   const trip = await getTrip(tripId);
   if (!trip) return { stop: problem("Trip not found", 404) };
-  if (body.member !== organizerOf(trip)) return { stop: problem(`Only ${organizerOf(trip)} can change the plan.`, 403) };
+  const refused = await checkOrganizer(trip, body.member);
+  if (refused) return { stop: refused };
   return { trip, body };
 }
 
@@ -78,9 +80,9 @@ async function locate(words, destination) {
   if (!text) return { address: null, lat: null, lng: null };
   let found = null;
   try {
-    found = placesIsConfigured() ? await findPlace(text, destination) : await findPlaceFree(text, destination);
+    found = placesIsConfigured() ? await findPlace(text, destination) : await findPlaceFree([text], destination);
   } catch {
-    found = await findPlaceFree(text, destination).catch(() => null);
+    found = await findPlaceFree([text], destination).catch(() => null);
   }
   if (!found) return { address: text, lat: null, lng: null };
   return { address: text, lat: found.lat, lng: found.lng };

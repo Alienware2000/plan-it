@@ -7,9 +7,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { datesProblem } from "@/lib/trip-dates";
 import { groupNameFromFile, parseWhatsApp } from "@/lib/whatsapp";
 import { ExportSteps, ImportRun, MOST, readExportFile } from "./ChatImport";
 import CreateTripForm from "./CreateTripForm";
+import TripDates from "./TripDates";
 import TripLink from "./TripLink";
 
 // The creator is the organizer: this browser remembers who they are,
@@ -62,6 +64,8 @@ export default function StartTrip() {
 
   async function createFromChat(event) {
     event.preventDefault();
+    const wrong = datesProblem(form.startDate, form.endDate);
+    if (wrong) return setError(wrong);
     if (!form.me) return setError("Tap your own name so the trip knows you are the organizer.");
     setError("");
     setSaving(true);
@@ -121,16 +125,7 @@ export default function StartTrip() {
             Where to
             <input value={form.destination} onChange={(e) => set({ destination: e.target.value })} placeholder={guessing ? "Looking in the chat…" : "Lisbon, Portugal"} required />
           </label>
-          <div className="create-dates">
-            <label>
-              From
-              <input type="date" value={form.startDate} onChange={(e) => set({ startDate: e.target.value })} required />
-            </label>
-            <label>
-              To
-              <input type="date" value={form.endDate} min={form.startDate} onChange={(e) => set({ endDate: e.target.value })} required />
-            </label>
-          </div>
+          <TripDates startDate={form.startDate} endDate={form.endDate} onChange={set} />
           <div className="pick-me">
             <span>Which one is you?</span>
             <div>

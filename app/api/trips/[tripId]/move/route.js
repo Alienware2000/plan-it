@@ -11,9 +11,10 @@
 // the place is closed then, or the stop is a locked reservation. It then
 // answers 409 with the reason and changes nothing.
 
-import { formatSpan, formatTime, organizerOf } from "@/lib/cards";
+import { formatSpan, formatTime } from "@/lib/cards";
 import { getTrip, listCards, noteChange, updateCard } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkOrganizer } from "@/lib/organizer";
 import { countDays, dayDate, resizeCard } from "@/lib/itinerary";
 import { applyMove, applyPlacement } from "@/lib/plan-changes";
 
@@ -28,19 +29,19 @@ export async function POST(request, { params }) {
     return problem("That day is not part of the trip.");
   }
 
-  // Only the organizer changes the plan. (Friends have no logins, so this goes
-  // by the name the person picked when they opened the trip.)
-  if (member && member !== organizerOf(trip)) return problem(`Only ${organizerOf(trip)} can change the plan.`, 403);
+  // Only the organizer changes the plan.
+  const refused = await checkOrganizer(trip, member);
+  if (refused) return refused;
+
+  const cards = await listCards(tripId);
+  const card = cards.find((c) => c.id === cardId);
+  if (!card) return problem("That stop is no longer in the trip.", 404);
 
   // Body { cardId, unpin: true } only forgets a stop's pinned time (used by Undo).
   if (unpin) {
     await updateCard(cardId, { pinned_min: null });
     return json({ ok: true });
   }
-
-  const cards = await listCards(tripId);
-  const card = cards.find((c) => c.id === cardId);
-  if (!card) return problem("That stop is no longer in the trip.", 404);
 
   // A visit made longer or shorter.
   if (Number.isFinite(Number(durationMin)) && durationMin != null) {

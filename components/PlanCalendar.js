@@ -131,7 +131,7 @@ function content(info, act) {
 
 export default function PlanCalendar({
   days, legs = null, activeId, changed = {}, focusDay, onShowDay, playing, onPlay, onStopPlaying, onOpen, onOpenGhost, onHover,
-  onMoveTo, onMove, onResize, onSetLeg, onAdd, onRefuse, ghosts = [], ghostId = null, conflicts = [], jump = null, me = "",
+  onMoveTo, onMove, onResize, onSetLeg, onAdd, onRefuse, onTry, onDrag, ghosts = [], ghostId = null, conflicts = [], jump = null, me = "",
 }) {
   const cards = days.flatMap((day) => day.stops);
   // Each stay over nights once, however many days it covers.
@@ -327,6 +327,24 @@ export default function PlanCalendar({
     return () => { element.removeEventListener("touchend", letGoOfBlock); element.removeEventListener("touchcancel", letGoOfBlock); };
   }, []);
 
+  // The library measures its columns when it draws. If something changed while
+  // another tab was open, it measured a hidden calendar, found no room, and
+  // squashed every day into one. So it measures again whenever its space
+  // changes, which includes coming back into view.
+  useEffect(() => {
+    const element = grid.current;
+    if (!element) return;
+    let before = 0;
+    const watcher = new ResizeObserver(([entry]) => {
+      const now = Math.round(entry.contentRect.width);
+      if (now === 0 || now === before) { before = now; return; }
+      before = now;
+      requestAnimationFrame(() => calendar.current?.getApi().updateSize());
+    });
+    watcher.observe(element);
+    return () => watcher.disconnect();
+  }, []);
+
   // A block was dropped somewhere new.
   async function dropped(info) {
     const card = find(info);
@@ -373,7 +391,10 @@ export default function PlanCalendar({
     const point = info.jsEvent.changedTouches?.[0] || info.jsEvent;
     if (!Number.isFinite(point?.clientX) || !Number.isFinite(point?.clientY)) return;
     const under = document.elementFromPoint(point.clientX, point.clientY);
-    if (onMove && under?.closest(".board-days") && !find(info)?.reserved) onMove(info.event.id, null);
+    if (find(info)?.reserved) return;
+    if (onMove && under?.closest(".board-days")) onMove(info.event.id, null);
+    // Over the map: it asks which day to put it on.
+    if (onTry && under?.closest(".board-map")) onTry(info.event.id);
   }
 
   // The hours down the side: an hour before the first stop to an hour after
@@ -408,7 +429,7 @@ export default function PlanCalendar({
   // read at the moment of the tap or the drop, never while drawing.
   const act = useRef({});
   useEffect(() => {
-    act.current = { dropped, stretched, arrived, letGo, clicked, show, onHover, onSetLeg, onOpenGhost, hold: () => setHeld(live), release: () => setHeld(null) };
+    act.current = { dropped, stretched, arrived, letGo, clicked, show, onHover, onSetLeg, onOpenGhost, onDrag, hold: () => setHeld(live), release: () => setHeld(null) };
   });
   const firstTime = first.getTime();
   // The options that are functions or objects, made once (see PLUGINS above).
@@ -428,10 +449,10 @@ export default function PlanCalendar({
       );
     },
     eventContent: (info) => content(info, act),
-    eventDragStart: () => act.current.hold(),
+    eventDragStart: () => { act.current.hold(); act.current.onDrag?.(true); },
     eventResizeStart: () => act.current.hold(),
     eventResizeStop: () => act.current.release(),
-    eventDragStop: (info) => { act.current.release(); act.current.letGo(info); },
+    eventDragStop: (info) => { act.current.release(); act.current.onDrag?.(false); act.current.letGo(info); },
     eventDrop: (info) => act.current.dropped(info),
     eventResize: (info) => act.current.stretched(info),
     drop: (info) => act.current.arrived(info),
@@ -458,17 +479,18 @@ export default function PlanCalendar({
             type="button"
             className={isPlaying ? "cal-play on" : "cal-play"}
             aria-label={isPlaying ? "Stop playing" : "Play the trip on the map from this day"}
+            title={isPlaying ? "Stop" : "Watch the trip on the map, stop by stop"}
             onClick={() => (isPlaying ? onStopPlaying() : onPlay(days.slice(start)))}
           >
             {isPlaying ? <><StopIcon size={16} /> Stop</> : <><PlayIcon size={16} /> Play</>}
           </button>
         )}
         {onAdd && (
-          <button type="button" className="event-plus" aria-label="Add an event" title="Add an event" onClick={() => onAdd(start)}><PlusIcon size={18} /></button>
+          <button type="button" className="event-plus" aria-label="Add a stay, flight or booking" title="Add a stay, flight or booking" onClick={() => onAdd(start)}><PlusIcon size={16} /> Add</button>
         )}
         <div className="cal-step">
-          <button type="button" aria-label="Earlier" disabled={start === 0} onClick={() => show(span, start - span)}><Arrow back /></button>
-          <button type="button" aria-label="Later" disabled={start >= last} onClick={() => show(span, start + span)}><Arrow /></button>
+          <button type="button" aria-label="Earlier days" title="Earlier days" disabled={start === 0} onClick={() => show(span, start - span)}><Arrow back /></button>
+          <button type="button" aria-label="Later days" title="Later days" disabled={start >= last} onClick={() => show(span, start + span)}><Arrow /></button>
         </div>
       </header>
       <div className="cal-grid" ref={grid}>

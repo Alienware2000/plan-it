@@ -6,8 +6,10 @@
 //   { answer: { sender, link, name } }      the organizer says what a link
 //       we could not read is; the card keeps the link as its source.
 
+import { organizerOf } from "@/lib/cards";
 import { addMembers, getTrip, markImportKeys, seenImportKeys } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkOrganizer } from "@/lib/organizer";
 import { createCardsFromChat, createCardsFromMessage } from "@/lib/ideas";
 
 export const maxDuration = 180; // the photos are looked up after the answer is sent
@@ -17,6 +19,9 @@ export async function POST(request, { params }) {
   const body = await readBody(request);
   let trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
+  // Reading a chat adds people and cards, so it is the organizer's to do.
+  const refused = await checkOrganizer(trip, organizerOf(trip), "import a chat");
+  if (refused) return refused;
 
   if (body.answer) {
     const sender = String(body.answer.sender || trip.members[0]);

@@ -3,7 +3,9 @@
 // The form on the home page that starts a new trip.
 
 import { useState } from "react";
+import { datesProblem } from "@/lib/trip-dates";
 import { CloseIcon } from "./Icons";
+import TripDates from "./TripDates";
 
 // onCreated(trip, me) is called with the new trip and the organizer's name
 // (the first name in "Who is going").
@@ -29,6 +31,8 @@ export default function CreateTripForm({ onCreated }) {
   async function submit(event) {
     event.preventDefault();
     const everyone = addPerson();
+    const wrong = datesProblem(startDate, endDate) || (everyone.length === 0 ? "Add your name first, then your friends." : "");
+    if (wrong) return setError(wrong);
     setError("");
     setSaving(true);
     try {
@@ -56,16 +60,7 @@ export default function CreateTripForm({ onCreated }) {
         Where to
         <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Lisbon, Portugal" required />
       </label>
-      <div className="create-dates">
-        <label>
-          From
-          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
-        </label>
-        <label>
-          To
-          <input type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} required />
-        </label>
-      </div>
+      <TripDates startDate={startDate} endDate={endDate} onChange={(dates) => { setStartDate(dates.startDate); setEndDate(dates.endDate); }} />
       <label>
         Who is going
         <div className="people-input">

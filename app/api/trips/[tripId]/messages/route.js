@@ -4,6 +4,7 @@
 
 import { finishMessage, getTrip, insertMessage, linkWaitingForName } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkMember } from "@/lib/organizer";
 import { createCardsFromMessage } from "@/lib/ideas";
 
 export const maxDuration = 60;
@@ -17,9 +18,11 @@ export async function POST(request, { params }) {
 
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
-  if (!trip.members.includes(sender)) return problem("Pick your name first.");
+  const refused = await checkMember(trip, sender);
+  if (refused) return refused;
   if (!text && !image) return problem("Write a message or paste a screenshot.");
-  if (image && image.length > 1_500_000) return problem("That image is too large.");
+  if (image && !/^data:image\/(jpeg|png|webp|gif);base64,/.test(image)) return problem("That kind of image cannot be read. Try a screenshot, a JPG or a PNG.");
+  if (image && image.length > 3_000_000) return problem("That image is too large.");
 
   // If we just asked this person what a link was, this message is the answer,
   // and the card it makes keeps that link as its source.
@@ -41,9 +44,14 @@ export async function POST(request, { params }) {
     }
   } finally {
     const cardIds = results.flatMap((r) => r.cards.map((card) => card.id));
-    // A link we could not read makes no card. The chat asks for the place name.
-    status = cardIds.length === 0 && results.some((r) => r.ask) ? "ask" : "done";
-    await finishMessage(message.id, cardIds, status);
+    // When no card was made the chat says why, and asks (see NO_CARD in
+    // components/Chat.js). "ask" is a link: the next message names it.
+    const ask = cardIds.length === 0 ? results.find((r) => r.ask)?.ask : null;
+    if (ask) status = ask === "link" ? "ask" : `ask_${ask}`;
+    // A place the bank already had: point at its card.
+    const already = results.flatMap((r) => r.already);
+    if (!ask && cardIds.length === 0 && already.length > 0) status = "already";
+    await finishMessage(message.id, status === "already" ? already : cardIds, status);
   }
 
   return json({

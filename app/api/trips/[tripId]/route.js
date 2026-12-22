@@ -11,12 +11,16 @@
 //   messages  the group chat, oldest first. kind is "chat" or "plan_update".
 //   activity  what each member has done, by name:
 //             { "Maya": { joined_at, last_seen_at, plan_seen_at, chat_read_at } }
-//   you       { account, ownsTrip }: who is signed in on this browser (or
-//             null), and whether this trip is theirs.
+//   you       who is looking: { account, ownsTrip, isOrganizer, locked }
+//             account      who is signed in on this browser, or null
+//             ownsTrip     this trip is saved to that account
+//             isOrganizer  they proved they run this trip (lib/organizer.js)
+//             locked       only someone who proved it can be the organizer
 
-import { getAccount, ownsTrip } from "@/lib/auth";
+import { ownsTrip } from "@/lib/auth";
 import { getTrip, listActivity, listCards, listMessages } from "@/lib/db";
 import { json, problem } from "@/lib/http";
+import { organizerStatus } from "@/lib/organizer";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +28,8 @@ export async function GET(request, { params }) {
   const { tripId } = await params;
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
-  const [cards, messages, activity, account] = await Promise.all([
-    listCards(tripId), listMessages(tripId), listActivity(tripId), getAccount(),
+  const [cards, messages, activity, status] = await Promise.all([
+    listCards(tripId), listMessages(tripId), listActivity(tripId), organizerStatus(trip),
   ]);
   // The owner's account id stays on the server. The page only needs to know
   // whether the trip has an owner, and whether that is the person looking.
@@ -35,6 +39,6 @@ export async function GET(request, { params }) {
     cards,
     messages,
     activity,
-    you: { account, ownsTrip: ownsTrip(trip, account) },
+    you: { account: status.account, ownsTrip: ownsTrip(trip, status.account), isOrganizer: status.isOrganizer, locked: status.locked },
   });
 }

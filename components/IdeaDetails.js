@@ -10,6 +10,7 @@ import { CATEGORY_LABELS, formatSpan, formatTime, usualHours } from "@/lib/cards
 import { linkSource } from "@/lib/links";
 import { listNames } from "@/lib/people";
 import { CloseIcon, HeartIcon } from "./Icons";
+import LocateForm from "./LocateForm";
 import { Avatar } from "./People";
 import Photo from "./Photo";
 
@@ -24,7 +25,8 @@ function whenOnPlan(trip, card) {
 }
 
 // onVote(card, liked): true = into it, false = pass, null = take the vote back.
-export default function IdeaDetails({ trip, card, me, onVote, onClose }) {
+// onChanged()          loads the trip again, after its spot on the map was fixed.
+export default function IdeaDetails({ trip, card, me, onVote, onChanged, onClose }) {
   // Escape closes the sheet, as on any dialog.
   useEffect(() => {
     const onKey = (event) => { if (event.key === "Escape") onClose(); };
@@ -56,7 +58,7 @@ export default function IdeaDetails({ trip, card, me, onVote, onClose }) {
           <h2 id="idea-detail-title">{card.name}</h2>
           <p className="idea-detail-where">
             {where}
-            {!card.verified && ", not checked yet"}
+            {!card.verified && ", exact spot not confirmed"}
           </p>
           {card.note && <p className="idea-detail-note">{card.note}</p>}
 
@@ -65,6 +67,8 @@ export default function IdeaDetails({ trip, card, me, onVote, onClose }) {
               <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
             ))}
           </dl>
+
+          {me && <LocateForm card={card} tripId={trip.id} me={me} onDone={onChanged} />}
 
           <p className="idea-detail-by">
             {card.suggested_by && <Avatar members={trip.members} name={card.suggested_by} size={24} />}

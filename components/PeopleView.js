@@ -3,44 +3,26 @@
 // The organizer's People view. For every member of the trip it shows where
 // they stand: have they opened the link and picked their name, how many ideas
 // they have voted on, have they seen the plan, have they read the chat. Anyone
-// who is behind gets a "Copy a nudge" button: a friendly reminder with the
-// trip link, ready to paste into the group chat.
+// who is behind can be reminded: PLAN-IT writes the words and the organizer sends
+// them where the group already talks (see lib/reminders.js).
 // Under that: how the group voted, and the "Enjoyed?" answers once there are any.
 //
 // It is built from what the trip page already loads (see /api/trips/:tripId):
 //   ideas     the idea cards, with likes and skips
 //   allCards  every card, for the "Enjoyed?" answers on stops
 //   activity  what each member has done (see lib/people.js)
-//   you       { account, ownsTrip }: who is signed in on this browser
+//   you       { account, ownsTrip, isOrganizer }: who is looking (see /api/trips/:tripId)
 
-import { copyText } from "@/lib/copy";
 import Link from "next/link";
 import { useState } from "react";
 import { FEEDBACK_ANSWERS, FEEDBACK_LABELS, feedbackTally, organizerOf } from "@/lib/cards";
 import { listNames, memberProgress } from "@/lib/people";
+import { groupReminder, reminderFor, sendReminder } from "@/lib/reminders";
 import { timeAgo } from "@/lib/trip-dates";
 import { BellIcon, CheckIcon } from "./Icons";
 import { Avatar } from "./People";
+import OrganizerDevices from "./OrganizerDevices";
 import TripLink from "./TripLink";
-
-// The reminder for one member, about the first thing they have not done.
-// Returns "" for someone who is all caught up.
-function nudgeFor(name, progress, { trip, ideas, link }) {
-  const left = ideas.length - progress.votes;
-  if (!progress.joined) {
-    return `Hey ${name}! We are planning ${trip.name} on PLAN-IT. Open the link, pick your name and add the places you want to go: ${link}`;
-  }
-  if (ideas.length > 0 && left > 0) {
-    return `Hey ${name}, ${left} ${left === 1 ? "idea" : "ideas"} for ${trip.name} still ${left === 1 ? "needs" : "need"} your vote. It takes a minute: ${link}#vote`;
-  }
-  if (trip.planned_at && !progress.seenPlan) {
-    return `Hey ${name}, the plan for ${trip.name} is ready. Have a look and say if anything should change: ${link}#plan`;
-  }
-  if (!progress.readChat) {
-    return `Hey ${name}, there are new messages in the ${trip.name} group chat: ${link}#chat`;
-  }
-  return "";
-}
 
 // One "done or not" fact about a member, as a small labelled mark.
 function Mark({ done, children }) {
@@ -53,7 +35,7 @@ function Mark({ done, children }) {
 }
 
 export default function PeopleView({ trip, ideas, allCards, messages, activity, me, you, onClaimed, onOpenIdea }) {
-  const [copied, setCopied] = useState("");     // the member whose nudge was just copied
+  const [sent, setSent] = useState({});         // the last reminder: { who, how: "shared" or "copied" }
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const organizer = organizerOf(trip);
@@ -69,6 +51,8 @@ export default function PeopleView({ trip, ideas, allCards, messages, activity, 
   const votedAll = rows.filter((row) => row.progress.votedAll).length;
   const seenPlan = rows.filter((row) => row.progress.seenPlan).length;
 
+  const reminder = groupReminder(rows.filter((row) => row.name !== me), { trip, ideas, link });
+
   // How the group voted: the totals, and the ideas with the most likes.
   const likes = ideas.reduce((sum, card) => sum + card.likes.length, 0);
   const passes = ideas.reduce((sum, card) => sum + card.skips.length, 0);
@@ -79,11 +63,9 @@ export default function PeopleView({ trip, ideas, allCards, messages, activity, 
   // Stops somebody has answered "Enjoyed?" on.
   const enjoyed = allCards.filter((card) => Object.keys(card.feedback || {}).length > 0);
 
-  async function copyNudge(name, text) {
-    // (If the browser will not copy, the words are shown to be copied by hand.)
-    if (!(await copyText(text, "Copy this reminder:"))) return;
-    setCopied(name);
-    setTimeout(() => setCopied(""), 2000);
+  // `who` is a member's name, or "everyone" for the group's reminder.
+  async function remind(who, text) {
+    setSent({ who, how: await sendReminder(text) });
   }
 
   // "Save to my trips": puts this trip on the signed-in account.
@@ -141,10 +123,20 @@ export default function PeopleView({ trip, ideas, allCards, messages, activity, 
 
       <section className="people-section" aria-labelledby="people-list-title">
         <h2 id="people-list-title" className="title">Who has done what</h2>
+        {trip.members.length > 1 && (reminder ? (
+          <div className="people-remind">
+            <p>PLAN-IT cannot message your friends itself. It writes the reminder, and you send it in your group chat.</p>
+            <pre>{reminder}</pre>
+            <button className="btn" onClick={() => remind("everyone", reminder)}><BellIcon size={16} /> Send this reminder</button>
+            {sent.who === "everyone" && sent.how === "copied" && <p className="people-remind-done" role="status"><CheckIcon size={16} /> Copied. Now paste it in your group chat.</p>}
+          </div>
+        ) : (
+          <p className="people-remind-none"><CheckIcon size={16} /> Everyone is up to date. Nobody needs a reminder.</p>
+        ))}
         <ul className="people-list">
           {rows.map(({ name, progress }) => {
             const seen = activity?.[name]?.last_seen_at;
-            const nudge = name === me ? "" : nudgeFor(name, progress, { trip, ideas, link });
+            const nudge = name === me ? "" : reminderFor(name, progress, { trip, ideas, link });
             return (
               <li key={name} className="people-row">
                 <Avatar members={trip.members} name={name} size={40} />
@@ -161,9 +153,8 @@ export default function PeopleView({ trip, ideas, allCards, messages, activity, 
                 </ul>
                 <div className="people-nudge">
                   {nudge ? (
-                    <button className="btn-quiet" onClick={() => copyNudge(name, nudge)} aria-label={`Copy a nudge for ${name}`}>
-                      {copied === name ? <CheckIcon size={16} /> : <BellIcon size={16} />}
-                      {copied === name ? "Copied" : "Copy a nudge"}
+                    <button className="btn-quiet" onClick={() => remind(name, nudge)} title={`Writes a reminder for you to send to ${name}`}>
+                      {sent.who === name && sent.how === "copied" ? <><CheckIcon size={16} /> Copied, now send it</> : <><BellIcon size={16} /> Remind {name}</>}
                     </button>
                   ) : (
                     name !== me && <span className="people-done">All caught up</span>
@@ -179,6 +170,8 @@ export default function PeopleView({ trip, ideas, allCards, messages, activity, 
         <h2 id="people-invite-title" className="title">Invite friends</h2>
         <TripLink tripId={trip.id} />
       </section>
+
+      {you?.isOrganizer && <OrganizerDevices tripId={trip.id} ownsTrip={you.ownsTrip} />}
 
       <section className="people-section" aria-labelledby="people-votes-title">
         <h2 id="people-votes-title" className="title">How the group voted</h2>

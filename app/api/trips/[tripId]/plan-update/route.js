@@ -8,6 +8,7 @@
 
 import { getTrip, insertPlanUpdate, listCards } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkMember } from "@/lib/organizer";
 import { planSummary, planUpdateText } from "@/lib/plan-summary";
 
 export async function POST(request, { params }) {
@@ -16,7 +17,8 @@ export async function POST(request, { params }) {
 
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
-  if (!trip.members.includes(member)) return problem("Pick your name first.");
+  const refused = await checkMember(trip, member);
+  if (refused) return refused;
 
   const cards = await listCards(tripId);
   if (!cards.some((card) => card.status === "scheduled")) return problem("There is no plan to post yet.");

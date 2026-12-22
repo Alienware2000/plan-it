@@ -5,9 +5,9 @@
 // organizer on any device.
 
 import { getAccount } from "@/lib/auth";
-import { organizerOf } from "@/lib/cards";
 import { getTrip, setTripOwner } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkOrganizer, forgetKey } from "@/lib/organizer";
 
 export async function POST(request, { params }) {
   const { tripId } = await params;
@@ -18,10 +18,13 @@ export async function POST(request, { params }) {
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
   // Only the organizer of the trip can take it, and only while nobody has.
-  if (typeof member !== "string" || member !== organizerOf(trip)) return problem("Only the organizer can save this trip to an account.", 403);
   if (trip.owner_account === account.id) return json({ ok: true });
   if (trip.owner_account) return problem("This trip is already saved to another account.", 409);
+  const refused = await checkOrganizer(trip, member, "save this trip to an account");
+  if (refused) return refused;
 
   await setTripOwner(tripId, account.id);
+  // The account is the proof from now on, so signing out really signs out.
+  await forgetKey(tripId);
   return json({ ok: true });
 }

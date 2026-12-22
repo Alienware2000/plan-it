@@ -809,15 +809,13 @@ button:disabled { cursor: default; }
 
 .chat-import { padding: 0; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 
-/* Invite friends shows on every trip page: an icon on a phone, with words on a laptop. */
+/* Invite friends shows on every trip page: "Invite" on a phone, the whole of it on a laptop. */
 .top .invite { display: inline-flex; }
-.invite span { display: none; }
 @media (max-width: 899px) {
-  .top .invite { width: 44px; padding: 0; justify-content: center; }
+  .top .invite { padding: 0 14px; justify-content: center; }
+  .top .invite svg, .top .invite em { display: none; }
 }
-@media (min-width: 900px) {
-  .invite span { display: inline; }
-}
+.invite em { font-style: normal; }
 
 /* ---------- the plan's three views: Ideas, Map, Calendar (laptop) ----------
    The checkboxes choose which are showing. On screen the order is always

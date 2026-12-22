@@ -5,8 +5,8 @@
 import { getAccount } from "@/lib/auth";
 import { createTrip, touchActivity } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
-
-const MOST_DAYS = 60; // longer than this is nearly always a mistyped year
+import { lockNewTrip } from "@/lib/organizer";
+import { datesProblem } from "@/lib/trip-dates";
 
 export async function POST(request) {
   const body = await readBody(request);
@@ -18,8 +18,8 @@ export async function POST(request) {
 
   if (!name || !destination) return problem("Give the trip a name and a destination.");
   if (!isDate(body.startDate) || !isDate(body.endDate)) return problem("Pick the trip's start and end dates.");
-  if (body.endDate < body.startDate) return problem("The end date is before the start date.");
-  if ((Date.parse(body.endDate) - Date.parse(body.startDate)) / 86_400_000 >= MOST_DAYS) return problem(`A trip can be up to ${MOST_DAYS} days long. Check the dates.`);
+  const wrong = datesProblem(body.startDate, body.endDate);
+  if (wrong) return problem(wrong);
   if (uniqueMembers.length === 0) return problem("Add at least one person.");
 
   const account = await getAccount();
@@ -31,6 +31,8 @@ export async function POST(request) {
     members: uniqueMembers.slice(0, 12),
     ownerAccount: account ? account.id : null,
   });
+  // From now on only this browser (or the account) can run the trip.
+  await lockNewTrip(trip.id, { keep: !account });
   // Whoever makes the trip is its organizer and has joined it, so "Your trips"
   // and the People view count them from the start.
   await touchActivity(trip.id, trip.organizer).catch(() => {}); // never a reason to fail

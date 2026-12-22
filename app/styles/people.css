@@ -321,7 +321,7 @@
 .people-mark-done { background: var(--tint-forest); color: var(--forest); }
 .people-nudge { grid-column: 1 / -1; display: flex; }
 .people-nudge:empty { display: none; }
-.people-nudge .btn-quiet { height: 44px; padding: 0 16px; font-size: 14px; background: var(--forest); color: #fff; box-shadow: none; }
+.people-nudge .btn-quiet { height: 44px; padding: 0 16px; font-size: 14px; }
 .people-done { display: inline-flex; align-items: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--clover); }
 
 .people-total { color: var(--ink-2); font-variant-numeric: tabular-nums; }

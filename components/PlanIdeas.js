@@ -6,7 +6,7 @@
 //   - Drag it onto the map (or press its pin button) to see where it is next
 //     to the planned stops, then pick a day there.
 //   - Dragging a calendar block back here takes it out of the plan.
-//   - Tap an idea to open its details. "Add event" (the organizer's) sits
+//   - Tap an idea to open its details. "Add a stay, flight or booking" (the organizer's) sits
 //     above the list, for things nobody votes on: an event, a stay, a flight.
 
 import { Draggable } from "@fullcalendar/interaction";
@@ -31,7 +31,7 @@ const SORTS = {
   name: (a, b) => a.name.localeCompare(b.name),
 };
 
-export default function PlanIdeas({ bank, days, onMove, onTry, tryingId, suggesting, onAdd, onOpen }) {
+export default function PlanIdeas({ bank, days, onMove, onTry, tryingId, suggesting, onAdd, onOpen, onDrag }) {
   const list = useRef(null);
   const held = useRef(null); // the idea being dragged right now
   const [search, setSearch] = useState("");
@@ -58,29 +58,34 @@ export default function PlanIdeas({ bank, days, onMove, onTry, tryingId, suggest
   // A row let go over the map is shown there instead of being added.
   useEffect(() => {
     if (!onTry) return;
+    const moved = () => { if (held.current) onDrag?.(true); };
     const letGo = (event) => {
       const id = held.current;
       held.current = null;
       if (!id) return;
+      onDrag?.(false);
       const point = event.changedTouches ? event.changedTouches[0] : event;
       const overMap = document.elementsFromPoint(point.clientX, point.clientY).some((element) => element.closest?.(".board-map"));
       if (overMap) onTry(id);
     };
+    document.addEventListener("mousemove", moved);
     document.addEventListener("mouseup", letGo);
     document.addEventListener("touchend", letGo);
-    return () => { document.removeEventListener("mouseup", letGo); document.removeEventListener("touchend", letGo); };
-  }, [onTry]);
+    return () => { document.removeEventListener("mousemove", moved); document.removeEventListener("mouseup", letGo); document.removeEventListener("touchend", letGo); };
+  }, [onTry, onDrag]);
 
   const hold = (event) => { held.current = event.target.closest("button, select") ? null : event.currentTarget.dataset.id; };
 
   return (
     <section className="ideas-col" aria-label="Ideas not in the plan">
-      {onAdd && <button type="button" className="btn-quiet event-add" onClick={() => onAdd()}><PlusIcon size={18} /> Add event</button>}
+      {onAdd && <button type="button" className="btn-quiet event-add" onClick={() => onAdd()}><PlusIcon size={18} /> Add a stay, flight or booking</button>}
       <h2>Not in the plan</h2>
       <p className="ideas-hint">
         {bank.length === 0
-          ? "Every idea is on the calendar. Drag a block here to take it out."
-          : "Drag an idea onto the map to see where it is, or onto the calendar to add it."}
+          ? `Every idea is on the calendar. Drag a block here to ${suggesting ? "suggest taking" : "take"} it out.`
+          : suggesting
+            ? "Drag an idea onto the calendar to suggest a time, or onto the map to pick a day. The organizer decides."
+            : "Drag an idea onto the calendar to add it at that time, or onto the map to pick a day."}
       </p>
 
       {bank.length > 3 && (

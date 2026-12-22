@@ -223,7 +223,7 @@ export default function EventForm({ trip, days, card = null, start = null, stays
           <input type="checkbox" checked={reserved} onChange={(e) => setReserved(e.target.checked)} />
           <span>
             <b><LockIcon size={14} /> {lockLabel}</b>
-            <small>It stays at this time. It cannot be dragged, and a rebuild plans around it.</small>
+            <small>It stays at this time. It cannot be dragged, and remaking the plan works around it.</small>
           </span>
         </label>
 

@@ -17,6 +17,7 @@
 import { formatTime, organizerOf } from "@/lib/cards";
 import { getTrip, listCards, noteChange, saveSuggestions } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkMember } from "@/lib/organizer";
 import { countDays, dayDate, moveCard, moveCardToTime } from "@/lib/itinerary";
 import { applyMove } from "@/lib/plan-changes";
 
@@ -26,7 +27,8 @@ export async function POST(request, { params }) {
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
   const member = String(body.member || "");
-  if (!trip.members.includes(member)) return problem("Pick your name first.");
+  const refused = await checkMember(trip, member);
+  if (refused) return refused;
   const organizer = organizerOf(trip);
   const suggestions = trip.suggestions || [];
 

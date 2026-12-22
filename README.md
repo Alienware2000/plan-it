@@ -47,7 +47,7 @@ ideas, checks that each day is physically possible, and keeps one shared plan.
    travel chip between two stops to choose walk, transit, drive or bike. "Add event"
    puts a custom event, a stay or a flight on the calendar. Friends suggest changes,
    which show on the calendar as dashed blocks for the organizer to approve or decline.
-6. **Share.** A read-only link shares the plan, and **Export** saves it as a PDF,
+6. **Share.** A read-only link shares the plan, and **Save or share** saves it as a PDF,
    records the map tour as a video, or posts a "Plan update" into the group chat.
    After the trip, everyone can answer "Enjoyed?" on each stop.
 
@@ -65,14 +65,22 @@ A trip made before signing in can be added with "Save to my trips".
 | | Organizer (who created the trip) | Everyone else |
 |---|---|---|
 | Add ideas, chat and vote | Yes | Yes |
+| Put a place on the map by typing its address | Yes | Yes, for ideas |
 | Import or update from the WhatsApp chat | Yes | No |
-| Make and change the plan | Yes | No, but they can **suggest** a change |
+| Make and change the plan | Yes | No, but they can **suggest** a change, by dragging or with the Suggest button |
 | Add events, stays and flights, lock reservations, pick travel modes | Yes | No |
 | Approve or decline suggestions | Yes | No |
 | Answer "Enjoyed?" on a stop | Yes, and sees who said what | Yes |
-| Export the plan (PDF, video, post to the group chat) | Yes | Yes |
+| Save or share the plan (PDF, video, post to the group chat) | Yes | Yes |
 | See who has joined, voted, seen the plan and read the chat (People) | Yes | No |
 | Invite friends, share the plan | Yes | They can view the plan |
+
+**How the app knows the organizer.** Friends only pick a name, so a name proves
+nothing. When a trip is made, the browser that made it gets a private key (a cookie
+that scripts cannot read) and the server checks it before every organizer action
+([`lib/organizer.js`](lib/organizer.js)). To run the trip from another device, use
+**Copy my private link** on the People tab, or sign in and save the trip to an
+account. A friend who is not on the list can add their own name.
 
 ## Try it yourself
 
@@ -87,7 +95,7 @@ A trip made before signing in can be added with "Save to my trips".
 - **Import a chat:** the [`samples/`](samples/) folder has made-up WhatsApp exports
   in both the iPhone format (`.zip`) and the Android format (`.txt`). Use one with
   **Import your WhatsApp group chat** on the home page. The "a day later" file has
-  four extra messages, for trying **Update from group chat** inside a trip.
+  four extra messages, for trying **Bring in a WhatsApp or iMessage chat** inside a trip.
 
 ## Under the hood
 
@@ -97,15 +105,22 @@ Every idea, wherever it comes from (the group chat inside the trip, a WhatsApp
 import, or the public API), goes through one function: `createCardsFromMessage` in
 [`lib/ideas.js`](lib/ideas.js).
 
-1. **Claude** (Anthropic's `claude-haiku-5-5` model, called from
-   [`lib/llm.js`](lib/llm.js)) reads the message and picks out every place it
-   mentions. One message can hold several places.
-2. If a Google Places key is set, each place is looked up for its real address,
+1. If the message has links, each one is opened first and boiled down to a few
+   words: a map pin, a social account, a video's caption, or any web page's title,
+   headings and named places ([`lib/link-preview.js`](lib/link-preview.js)). Some
+   sites turn apps away (Instagram posts, for example); then the words in the
+   address are used, and if those say nothing the chat asks for the place's name.
+2. **Claude** (Anthropic's models, called from [`lib/llm.js`](lib/llm.js)) picks
+   out every place. Typed messages go to `claude-haiku-5-5`, which is quick.
+   Screenshots, and names it was unsure of, go to `claude-sonnet-5-6`, which knows
+   more places. When no place is found the chat says why and asks.
+3. If a Google Places key is set, each place is looked up for its real address,
    map position and opening hours ([`lib/places.js`](lib/places.js)). Without one,
-   the card says "not checked yet".
-3. If Claude cannot be reached, the message still becomes one card named after the
+   or when its daily allowance is used up, OpenStreetMap is asked instead. A place
+   nobody can find says so, and anyone can type its address.
+4. If Claude cannot be reached, the message still becomes one card named after the
    raw text, so no idea is ever lost.
-4. A few seconds later the card gets a photo: Google's if a Places key is set,
+5. A few seconds later the card gets a photo: Google's if a Places key is set,
    otherwise Claude picks the best of a few freely licensed photos from Wikipedia
    and Wikimedia Commons ([`lib/photos.js`](lib/photos.js)).
 
@@ -126,7 +141,7 @@ explained. The settings are at the top of that file and can be tuned.
 6. Travel time is an estimate from the distance ([`lib/travel.js`](lib/travel.js);
    no paid maps service). Short hops (under 1.2 km) are walked and longer ones go by
    transit, unless the organizer picked walk, transit, drive or bike for that leg.
-   The choice is kept through a rebuild.
+   The choice is kept when the plan is remade.
 7. A day holds at most six stops and is never more than 85% busy. An idea that
    fits nowhere stays in the bank, with the reason.
 8. Each day is labelled light, balanced or packed.
@@ -137,16 +152,16 @@ a hard fact, with the reason shown: the place is closed then, or the stop is a
 locked reservation. If something overlaps a reservation, or travel would make the
 group late for it, the plan shows a clear warning.
 
-"Rebuild from votes" plans the voted ideas again and asks first. The message that
-follows has an Undo, which puts every stop back where it was before the rebuild.
+"Remake from votes" plans the voted ideas again and asks first. The message that
+follows has an Undo, which puts every stop back where it was before.
 
 ### Sharing and export
 
-**Copy share link** gives a read-only page at `/s/<shareId>`. It cannot be turned
-into an edit link. **Export** makes a PDF (a cover with the whole trip on a map,
+Everything is under **Save or share**. **View-only link** gives a read-only page at
+`/s/<shareId>` that cannot be turned into an edit link. The rest makes a PDF (a cover with the whole trip on a map,
 then each day), records the map tour as a video in the browser (MP4 where the
 browser can, otherwise WebM), or posts a day-by-day "Plan update" with the share
-link into the group chat. All three are built from one summary of the plan in
+link into the group chat. The last three are built from one summary of the plan in
 [`lib/plan-summary.js`](lib/plan-summary.js). Payment is not part of the current version: the "Unlock this
 trip" button is turned off in [`components/PlanView.js`](components/PlanView.js)
 until the team decides on pricing.
@@ -170,7 +185,7 @@ npm run dev                   # open http://localhost:3000
 | `SUPABASE_URL` | The database address (the API URL from `supabase status`) | Yes |
 | `SUPABASE_SERVICE_KEY` | The database key (the service role key from `supabase status`) | Yes |
 | `ANTHROPIC_API_KEY` | Lets Claude read messages and pick photos | No: without it, each message becomes one plain card |
-| `GOOGLE_PLACES_KEY` | Real addresses, map positions, opening hours and photos | No: without it, cards say "not checked yet" and photos come from Wikipedia |
+| `GOOGLE_PLACES_KEY` | Real addresses, map positions, opening hours and photos | No: without it, OpenStreetMap finds the addresses and photos come from Wikipedia |
 | `INGEST_TOKEN` | The password outside tools must send to the public API | Only for the API |
 | `STRIPE_PAYMENT_LINK` | The checkout link behind "Unlock this trip" | No: the button is off for now |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google" on the sign-in page (free to set up in Google Cloud Console) | No: without them, sign-in is by email and password |
@@ -188,6 +203,7 @@ app/                      pages and server routes (Next.js)
   signin/page.js          sign in or create an account (organizers only)
   trips/page.js           "Your trips": every trip a signed-in organizer runs
   t/[tripId]/page.js      the trip page
+  t/[tripId]/organizer/   opening the organizer's private link on another device
   s/[shareId]/page.js     the read-only share page
   api/                    everything the browser, or an outside tool, can call
 components/               the interface
@@ -195,6 +211,9 @@ components/               the interface
   RecentTrips.js          "Back to": the trips opened on this device, on the home page
   ChatImport.js           reading a WhatsApp export and importing it with progress
   UpdateFromChat.js       adding only the new messages from a newer export
+  TripDates.js            the From and To boxes of a new trip
+  WhoAreYou.js            picking or adding your name
+  OrganizerDevices.js, OrganizerLink.js  the organizer's private link
   TripApp.js              the trip page: loads the trip and switches views
   Chat.js                 the group chat: messages, idea cards, "Plan update" posts, "Seen by"
   ActivityCard.js         one card in the Activity Bank
@@ -203,9 +222,10 @@ components/               the interface
   PeopleView.js           the organizer's People tab: who has joined, voted and seen what
   PlanView.js             the Plan tab: make, change, share, suggest
   StopDetails.js          a stop's details card: move, edit, duplicate, reserve, "Enjoyed?"
+  LocateForm.js           putting a place on the map by its address
   EventForm.js            add or edit a custom event, a stay or a flight
   LegChip.js              the travel chip between two stops, and its menu of modes
-  PlanExport.js           the Export menu: PDF, video, group chat
+  PlanExport.js           the Save or share menu: view-only link, PDF, video, group chat
   PlanBoard.js            ideas, map and calendar side by side
   PlanCalendar.js         the calendar, with drag to move and resize
   PlanMap.js              the live map: pins, routes, Play
@@ -213,6 +233,8 @@ components/               the interface
 lib/                      logic with no interface
   ideas.js                createCardsFromMessage: the one door every idea comes through
   llm.js                  the only file that talks to Claude
+  links.js, link-preview.js, safe-get.js  finding links, reading what they show, fetching safely
+  organizer.js            who may change the plan: the organizer's key
   itinerary.js            builds and re-times the plan (rules, no AI)
   plan-changes.js         saves a change to the plan (move, place, remove)
   suggestions.js          friends' suggested changes, in words
@@ -220,6 +242,7 @@ lib/                      logic with no interface
   plan-summary.js         the plan as plain days and stops, for every export
   plan-pdf.js, plan-video.js  the PDF and the recorded map tour
   people.js               who has joined, voted, seen the plan and read the chat
+  reminders.js            the reminders on the People tab
   auth.js, passwords.js   organizer sign-in: hashed passwords and the session cookie
   google.js               "Continue with Google" (optional)
   places.js               Google Places lookups (optional)
@@ -228,6 +251,7 @@ lib/                      logic with no interface
   whatsapp.js             reading WhatsApp's export format (iPhone and Android)
   db.js                   every database read and write
 scripts/seed.mjs          the Tokyo demo trip and the demo organizer account
+scripts/organizer-link.mjs  makes a private organizer link for a trip whose organizer lost theirs
 supabase/migrations/      the database tables, one change per file
 samples/                  made-up WhatsApp exports for trying the import
 DESIGN.md                 the visual rules: colors, type, spacing
@@ -235,7 +259,7 @@ DESIGN.md                 the visual rules: colors, type, spacing
 
 ## The database
 
-Nine tables in Supabase (Postgres):
+Ten tables in Supabase (Postgres):
 
 | Table | What it holds |
 |---|---|
@@ -248,6 +272,7 @@ Nine tables in Supabase (Postgres):
 | `member_activity` | When each member joined, last looked at the plan and last read the chat |
 | `accounts` | Organizer accounts (friends never need one) |
 | `sessions` | Which browsers are signed in |
+| `organizer_keys` | The private key of each trip's organizer |
 
 The app only talks to the database from the server, through
 [`lib/db.js`](lib/db.js), so the browser never holds a database key.

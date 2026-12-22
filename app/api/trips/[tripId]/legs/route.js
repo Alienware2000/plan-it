@@ -9,9 +9,9 @@
 // from the distance (lib/travel.js); no maps service is asked.
 // After saving, the stops after that leg which are not locked are re-timed.
 
-import { organizerOf } from "@/lib/cards";
 import { getTrip, listCards, noteChange, saveMove, setLeg } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkOrganizer } from "@/lib/organizer";
 import { retimeAfterLeg } from "@/lib/itinerary";
 import { MODES, MODE_LABELS, legText } from "@/lib/travel";
 
@@ -20,7 +20,8 @@ export async function POST(request, { params }) {
   const { member, fromId, toId, mode } = await readBody(request);
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
-  if (member !== organizerOf(trip)) return problem(`Only ${organizerOf(trip)} can change the plan.`, 403);
+  const refused = await checkOrganizer(trip, member);
+  if (refused) return refused;
   if (mode !== null && !MODES.includes(mode)) return problem("Pick walk, transit, drive or bike.");
 
   const cards = await listCards(tripId);

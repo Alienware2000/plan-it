@@ -26,15 +26,17 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { planSummary, planUpdateText } from "@/lib/plan-summary";
-import { ChatIcon, CheckIcon, DownloadIcon, ExportIcon, FileIcon, VideoIcon } from "./Icons";
+import { copyText } from "@/lib/copy";
+import { ChatIcon, CheckIcon, DownloadIcon, ExportIcon, FileIcon, VideoIcon, LinkIcon } from "./Icons";
 
 const CHOICES = [
+  ["link", "View-only link", "For people not on the trip, like family. They can look but not change anything", LinkIcon],
   ["pdf", "PDF", "A file to print or send", FileIcon],
   ["video", "Video", "The trip played on the map", VideoIcon],
   ["chat", "Group chat", "Post the plan to everyone", ChatIcon],
 ];
 
-const TITLES = { pdf: "Export a PDF", video: "Export a video", chat: "Post to the group chat" };
+const TITLES = { link: "View-only link", pdf: "Export a PDF", video: "Export a video", chat: "Post to the group chat" };
 
 // "1.2 MB", "340 KB"
 function fileSize(bytes) {
@@ -51,7 +53,7 @@ function save(url, name) {
   link.remove();
 }
 
-export default function PlanExport({ trip, cards, days, me, onPosted }) {
+export default function PlanExport({ canEdit = false, trip, cards, days, me, onPosted }) {
   const [open, setOpen] = useState(false);
   // The sheet: null when closed, else
   //   { kind: "pdf" | "video" | "chat", phase: "confirm" | "working" | "done" | "error", ... }
@@ -62,7 +64,7 @@ export default function PlanExport({ trip, cards, days, me, onPosted }) {
 
   // Only someone on the trip can post to its group chat.
   const canPost = Boolean(trip.id && me && trip.members?.includes(me));
-  const choices = CHOICES.filter(([key]) => key !== "chat" || canPost);
+  const choices = CHOICES.filter(([key]) => (key === "chat" ? canPost : key === "link" ? canEdit && trip.share_id : true));
 
   // The read-only link: built from the trip's share id, or, on the share
   // page itself, the address of the page.
@@ -168,8 +170,14 @@ export default function PlanExport({ trip, cards, days, me, onPosted }) {
     }
   }
 
+  async function copyLink() {
+    const copied = await copyText(shareUrl());
+    setSheet({ kind: "link", phase: "done", url: shareUrl(), copied });
+  }
+
   function choose(key) {
     setOpen(false);
+    if (key === "link") copyLink();
     if (key === "pdf") makePdf();
     if (key === "video") makeVideo();
     if (key === "chat") previewPost();
@@ -182,8 +190,8 @@ export default function PlanExport({ trip, cards, days, me, onPosted }) {
 
   return (
     <div className="plan-export" ref={box}>
-      <button type="button" className="btn-quiet" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <ExportIcon size={18} /> Export
+      <button type="button" className={canEdit ? "btn" : "btn-quiet"} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ExportIcon size={18} /> Save or share
       </button>
       {open && (
         <ul className="plan-export-menu" role="menu" aria-label="Export the plan">
@@ -223,6 +231,20 @@ function SheetBody({ sheet, trip, onClose, onPost, onPdf, onRetry, onOpenChat })
           {sheet.offerPdf && <button type="button" className="btn-quiet" onClick={onPdf}><FileIcon size={18} /> Export the PDF</button>}
           {!sheet.offerPdf && <button type="button" className="btn-quiet" onClick={onRetry}>Try again</button>}
           <button type="button" className="btn" onClick={onClose} autoFocus>Close</button>
+        </div>
+      </>
+    );
+  }
+
+  // ----- view-only link -----
+  if (kind === "link") {
+    return (
+      <>
+        {sheet.copied && <p className="plan-export-ready" role="status"><CheckIcon size={18} /> Copied. Paste it wherever you like.</p>}
+        <input className="plan-export-link" readOnly value={sheet.url} aria-label="View-only link" onFocus={(event) => event.target.select()} />
+        <p className="plan-export-note">Anyone with this link can look at the plan. They cannot vote or change anything. Friends who are coming need Invite friends instead.</p>
+        <div className="plan-export-actions">
+          <button type="button" className="btn" onClick={onClose} autoFocus>Done</button>
         </div>
       </>
     );

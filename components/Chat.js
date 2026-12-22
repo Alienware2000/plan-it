@@ -6,13 +6,15 @@
 // up here as a card, and each message says who has seen it.
 
 import { useEffect, useRef, useState, Fragment } from "react";
-import { findLinks, linkSource } from "@/lib/links";
+import { findLinks, fullLink, linkSource } from "@/lib/links";
 import { listNames, seenBy } from "@/lib/people";
 import { CalendarIcon, CloseIcon, ImageIcon, ListIcon, SendIcon } from "./Icons";
 import { Avatar } from "./People";
 
-// Shrinks a pasted or picked image so it is quick to send and to read.
-function shrinkImage(file, maxSide = 1100) {
+// Shrinks a pasted or picked image so it is quick to send. It stays large
+// enough to read the small print in a phone screenshot.
+const LARGEST = 2_400_000; // characters; the server takes no more than 3 million
+function shrinkImage(file, maxSide = 1800) {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
@@ -20,14 +22,29 @@ function shrinkImage(file, maxSide = 1100) {
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(image.width * scale);
       canvas.height = Math.round(image.height * scale);
-      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pen = canvas.getContext("2d");
+      pen.fillStyle = "#fff"; // see-through parts turn white, not black
+      pen.fillRect(0, 0, canvas.width, canvas.height);
+      pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const small = canvas.toDataURL("image/jpeg", 0.85);
+      if (small.length > LARGEST && maxSide > 800) resolve(shrinkImage(file, maxSide - 500));
+      else resolve(small);
       URL.revokeObjectURL(image.src);
-      resolve(canvas.toDataURL("image/jpeg", 0.78));
     };
     image.onerror = reject;
     image.src = URL.createObjectURL(file);
   });
 }
+
+// What the chat says when a message made no card, so nobody is left wondering.
+const NO_CARD = {
+  ask: () => "We couldn't tell which place that link is about. What's the place called?",
+  ask_image: () => "We couldn't find a place in that picture. What's it called?",
+  ask_unclear: () => "Which place is that? Send its full name, or a screenshot of it.",
+  ask_elsewhere: (trip) => `That looks too far from ${trip.destination} for this trip, so it was not added.`,
+};
+
+const MOST_IMAGES = 6; // how many screenshots can be sent in one go
 
 // Shows message text with each link shortened to where it points, e.g. "TikTok link".
 function MessageText({ text }) {
@@ -39,7 +56,7 @@ function MessageText({ text }) {
     const at = rest.indexOf(link);
     if (at > 0) parts.push(rest.slice(0, at));
     parts.push(
-      <a key={i} href={link} target="_blank" rel="noreferrer" className="msg-link">{linkSource(link)} link</a>
+      <a key={i} href={fullLink(link)} target="_blank" rel="noreferrer" className="msg-link">{linkSource(link)} link</a>
     );
     rest = rest.slice(at + link.length);
   });
@@ -119,7 +136,7 @@ function seenText(names, others, me, mine) {
 // it is what the "Seen by" lines are made from.
 export default function Chat({ trip, cards, messages, activity = {}, me, open, onSent, onOpenCard, onImport }) {
   const [text, setText] = useState("");
-  const [image, setImage] = useState(null);
+  const [images, setImages] = useState([]);
   const [bulk, setBulk] = useState(false);
   const [sending, setSending] = useState([]); // messages on their way to the server
   const [error, setError] = useState("");
@@ -147,21 +164,23 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [lastKey, open]);
 
-  async function attach(file) {
-    if (!file || !file.type.startsWith("image/")) return;
-    try {
-      setImage(await shrinkImage(file));
-      setError("");
-    } catch {
-      setError("That image could not be opened. Try a PNG or JPG.");
-    }
+  async function attach(fileList) {
+    const files = [...fileList];
+    if (files.length === 0) return;
+    setError("");
+    const opened = await Promise.all(files.map((file) => shrinkImage(file).catch(() => null)));
+    const good = opened.filter(Boolean);
+    const room = MOST_IMAGES - images.length;
+    setImages((list) => [...list, ...good].slice(0, MOST_IMAGES));
+    if (good.length < files.length) setError(good.length === 0 ? "That file could not be opened as a picture. Try a screenshot, a JPG or a PNG." : "Some of those files could not be opened as pictures.");
+    else if (good.length > room) setError(`${MOST_IMAGES} screenshots at a time. Send these first, then the rest.`);
   }
 
   function onPaste(event) {
-    const file = [...event.clipboardData.files].find((f) => f.type.startsWith("image/"));
-    if (file) {
+    const files = [...event.clipboardData.files].filter((file) => file.type.startsWith("image/"));
+    if (files.length > 0) {
       event.preventDefault();
-      attach(file);
+      attach(files);
       return;
     }
     // Pasting several lines at once switches to "several ideas" mode.
@@ -169,17 +188,24 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
     if (!bulk && pasted.trim().split("\n").filter((line) => line.trim()).length > 1) setBulk(true);
   }
 
+  // Several screenshots go out as several messages, one place (or list) each,
+  // so each gets its own card and its own answer. The words go with the first.
   async function send() {
     const body = text.trim();
-    if ((!body && !image) || !me) return;
-    const draft = { id: `sending-${Date.now()}`, sender: me, text: body, localImage: image, status: "reading", card_ids: [] };
-    setSending((list) => [...list, draft]);
-    setText("");
-    setImage(null);
-    setError("");
+    if ((!body && images.length === 0) || !me) return;
     const wasBulk = bulk;
+    const pictures = images;
+    setText("");
+    setImages([]);
+    setError("");
     setBulk(false);
+    if (pictures.length < 2) return sendOne(body, pictures[0] || null, wasBulk);
+    await Promise.all(pictures.map((picture, i) => sendOne(i === 0 ? body : "", picture, false)));
+  }
 
+  async function sendOne(body, image, wasBulk) {
+    const draft = { id: `sending-${Date.now()}-${Math.random()}`, sender: me, text: body, localImage: image, status: "reading", card_ids: [] };
+    setSending((list) => [...list, draft]);
     try {
       const response = await fetch(`/api/trips/${trip.id}/messages`, {
         method: "POST",
@@ -189,12 +215,14 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The message could not be sent.");
       if (wasBulk && result.unread > 0 && result.cards.length > 0) {
-        setError(`${result.unread} of those links could not be opened. Send each one again with the place name.`);
+        setError(`We could not tell which place ${result.unread} of those lines ${result.unread === 1 ? "is" : "are"} about. Send ${result.unread === 1 ? "it" : "each one"} again with the place's name.`);
       }
       await onSent(result);
     } catch (problem) {
       setError(problem.message === "Failed to fetch" ? "No connection. Check the internet and send again." : problem.message);
-      setText(body);
+      // Nothing is lost: what was not sent goes back in the box.
+      if (body) setText((now) => now || body);
+      if (image) setImages((list) => [...list, image].slice(0, MOST_IMAGES));
     } finally {
       setSending((list) => list.filter((m) => m.id !== draft.id));
     }
@@ -212,12 +240,12 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
       className="chat"
       aria-label="Group chat"
       onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => { e.preventDefault(); attach(e.dataTransfer.files[0]); }}
+      onDrop={(e) => { e.preventDefault(); attach(e.dataTransfer.files); }}
     >
       <header className="chat-head">
         <h2>Group chat</h2>
-        <p>Everyone on the trip. Places, links and screenshots become cards.</p>
-        {onImport && <button className="btn-text chat-import" onClick={onImport}>Update from group chat</button>}
+        <p>Type a place, paste a link or add a screenshot. Each one becomes a card to vote on.</p>
+        {onImport && <button className="btn-text chat-import" onClick={onImport}>Bring in a WhatsApp or iMessage chat</button>}
       </header>
 
       <div className="chat-scroll" ref={scroller}>
@@ -228,7 +256,7 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
         )}
         {shown.map((message, i) => {
           const mine = message.sender === me;
-          const firstOfRun = i === 0 || shown[i - 1].sender !== message.sender || shown[i - 1].status === "ask" || shown[i - 1].kind === "plan_update";
+          const firstOfRun = i === 0 || shown[i - 1].sender !== message.sender || shown[i - 1].status in NO_CARD || shown[i - 1].kind === "plan_update";
           const made = (message.card_ids || []).map((id) => cardsById[id]).filter(Boolean);
           const imageSrc = message.localImage || (message.has_image ? `/api/messages/${message.id}/image` : null);
           // Say who has seen it under the last message, and wherever the answer changes.
@@ -272,7 +300,7 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {card.image_url ? <img src={card.image_url} alt="" /> : <i>{card.name.slice(0, 1).toUpperCase()}</i>}
                     <span>
-                      <small>Added to the bank</small>
+                      <small>{message.status === "already" ? "Already in the bank" : "Added to the bank"}</small>
                       <strong>{card.name}</strong>
                     </span>
                   </button>
@@ -281,9 +309,9 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
               </div>
             </div>
           );
-          if (message.status !== "ask") return row;
-          // A link we could not read: ask for the name. The next message from
-          // this person becomes the card and keeps the link as its source.
+          if (!(message.status in NO_CARD)) return row;
+          // No card: say why and ask. After a link, the next message from this
+          // person becomes the card and keeps the link as its source.
           return (
             <Fragment key={message.id}>
               {row}
@@ -291,7 +319,7 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
                 <span className="avatar avatar-app" style={{ width: 28, height: 28, fontSize: 12 }}>P</span>
                 <div className="msg-body">
                   <span className="msg-name">PLAN-IT</span>
-                  <div className="bubble"><span className="bubble-text">We couldn&apos;t open that one. What&apos;s the place called?</span></div>
+                  <div className="bubble"><span className="bubble-text">{NO_CARD[message.status](trip)}</span></div>
                 </div>
               </div>
             </Fragment>
@@ -307,22 +335,22 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
             <button onClick={() => setBulk(false)}>Cancel</button>
           </p>
         )}
-        {image && (
-          <div className="composer-image">
+        {images.map((picture, i) => (
+          <div className="composer-image" key={i}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image} alt="Screenshot ready to send" />
-            <button onClick={() => setImage(null)} aria-label="Remove screenshot"><CloseIcon size={14} /></button>
+            <img src={picture} alt="Screenshot ready to send" />
+            <button onClick={() => setImages((list) => list.filter((_, at) => at !== i))} aria-label="Remove this screenshot"><CloseIcon size={14} /></button>
           </div>
-        )}
+        ))}
         <div className="composer-row">
-          <button className="icon-btn" onClick={() => fileInput.current?.click()} aria-label="Add a screenshot" title="Add a screenshot">
+          <button className="icon-btn" onClick={() => fileInput.current?.click()} aria-label="Add screenshots" title="Add screenshots">
             <ImageIcon />
           </button>
           <button className={`icon-btn${bulk ? " icon-btn-on" : ""}`} onClick={() => setBulk(!bulk)} aria-pressed={bulk}
-            aria-label="Paste several links at once" title="Paste several links at once">
+            aria-label="Add several places at once, one per line" title="Add several places at once, one per line">
             <ListIcon />
           </button>
-          <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { attach(e.target.files[0]); e.target.value = ""; }} />
+          <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { attach(e.target.files); e.target.value = ""; }} />
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -330,10 +358,10 @@ export default function Chat({ trip, cards, messages, activity = {}, me, open, o
             onPaste={onPaste}
             onFocus={() => setTimeout(() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight }), 350)}
             rows={bulk ? 5 : 1}
-            placeholder={bulk ? "Paste your links here" : `Message as ${me || "..."}`}
+            placeholder={bulk ? "One place or link per line" : `Message as ${me || "..."}`}
             aria-label={bulk ? "Several links or ideas, one per line" : "Message"}
           />
-          <button className="send" onClick={send} disabled={!text.trim() && !image} aria-label={bulk ? "Add all" : "Send"}>
+          <button className="send" onClick={send} disabled={!text.trim() && images.length === 0} aria-label={bulk ? "Add all" : "Send"}>
             <SendIcon />
           </button>
         </div>

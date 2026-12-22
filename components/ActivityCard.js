@@ -16,7 +16,7 @@ export default function ActivityCard({ card, members, me, onToggleLike, onOpen, 
     CATEGORY_LABELS[card.category] || "Other",
     card.area,
     card.status === "scheduled" && "on the plan",
-    !card.verified && "not checked yet",
+    card.lat == null && "not on the map yet",
   ].filter(Boolean).join(", ");
   const chips = [card.budget === "free" ? "Free" : card.budget, formatDuration(card.duration_min)].filter(Boolean);
   const likedBy = card.likes.length > 0 ? `Liked by ${listNames(card.likes)}` : "No likes yet";

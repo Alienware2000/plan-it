@@ -29,6 +29,8 @@ import EventForm from "./EventForm";
 import PlanDays from "./PlanDays";
 import PlanIdeas from "./PlanIdeas";
 import PlanMap from "./PlanMap";
+import { isPlanOnly } from "@/lib/cards";
+import { PinIcon } from "./Icons";
 import StopDetails from "./StopDetails";
 
 // The calendar is only loaded when someone ticks it.
@@ -130,7 +132,11 @@ export default function PlanBoard({ trip, days, bank, me = "", canEdit = false, 
   // button pressed). The map then shows where it is next to the planned stops
   // and offers the days to add it to.
   const [trying, setTrying] = useState(null);
-  const tryCard = (bank || []).find((card) => card.id === trying && card.lat != null) || null;
+  // (A stop can be dragged here from the calendar too, to pick another day for it.)
+  const tryCard = [...(bank || []), ...days.flatMap((day) => day.stops)].find((card) => card.id === trying) || null;
+  const [dragging, setDragging] = useState(false); // something is being dragged: the map says it can be dropped there
+  // Stops in the plan with no spot on the map. (A flight never has one.)
+  const lost = plan.refresh ? days.flatMap((day) => [...day.stops, ...(day.stays || [])]).filter((card, i, all) => card.lat == null && card.kind !== "flight" && (canEdit || !isPlanOnly(card)) && all.findIndex((other) => other.id === card.id) === i) : [];
   function tryOnMap(cardId) {
     stopPlaying();
     setActiveId(null);
@@ -350,8 +356,16 @@ export default function PlanBoard({ trip, days, bank, me = "", canEdit = false, 
     <div className={classes} ref={boardRef}>
       <div className="board-head">
         {head}
+        {/* A stop we could not find has no pin. Say so, and open its details to fix it. */}
+        {lost.length > 0 && (
+          <button type="button" className="ghost-line lost-line" onClick={() => { setGhostId(null); setDetailId(lost[0].id); }}>
+            <PinIcon size={16} />
+            <span>{lost.length === 1 ? `${lost[0].name} is` : `${lost.length} stops are`} not on the map yet.</span>
+            <b>Add its address</b>
+          </button>
+        )}
         <fieldset className="panes">
-          <legend>Show</legend>
+          <legend>Show next to the map</legend>
           {/* With room for both they are two checkboxes; with room for one, a switch between the two. */}
           {PANES.map(([pane, label]) => (
             <label key={pane}>
@@ -361,20 +375,21 @@ export default function PlanBoard({ trip, days, bank, me = "", canEdit = false, 
           ))}
         </fieldset>
       </div>
-      <div className="board-map" onDragOver={onMove ? (event) => event.preventDefault() : undefined} onDrop={onMove ? droppedOnMap : undefined}>
+      <div className={dragging ? "board-map board-map-drop" : "board-map"} onDragOver={onMove ? (event) => event.preventDefault() : undefined} onDrop={onMove ? droppedOnMap : undefined}>
         <PlanMap trying={tryCard} onTryDay={addTried} onStopTrying={() => setTrying(null)} suggesting={suggesting} days={days} focusDay={focusDay} activeId={activeId} hoverId={hoverId} changed={changed.ids} onPickDay={pickDay} onPickStop={pickStop} />
+        {dragging && <p className="map-drop">Drop it here to pick a day</p>}
       </div>
       {show.calendar && (
         <div className="board-cal">
           <PlanCalendar days={days} legs={board.legs} activeId={activeId} changed={changed.ids} focusDay={focusDay} onShowDay={setFocusDay} playing={playing} onPlay={play} onStopPlaying={stopPlaying}
-            onOpen={openStop} onOpenGhost={openGhost} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} onResize={onResize}
-            onSetLeg={board.setLeg} onAdd={board.add} onRefuse={plan.say} ghosts={ghosts} ghostId={ghostId} conflicts={conflicts} jump={jump} me={me} />
+            onOpen={openStop} onOpenGhost={openGhost} onHover={setHoverId} onMoveTo={onMoveTo} onMove={onMove} onResize={onResize} onTry={onMove ? tryOnMap : undefined} onDrag={onMove ? setDragging : undefined}
+            onSetLeg={board.setLeg} onAdd={board.add} onRefuse={plan.say && ((why) => plan.say(canEdit ? why : why.replace(/ Unlock it.*$/, " Its time is fixed.")))} ghosts={ghosts} ghostId={ghostId} conflicts={conflicts} jump={jump} me={me} />
         </div>
       )}
       <div className="board-days">
         {/* Beside the calendar, the organizer's list shows the ideas still waiting; otherwise, the timed days. */}
         {show.calendar && onMove
-          ? <PlanIdeas bank={bank} days={days} onMove={onMove} onTry={tryOnMap} tryingId={tryCard?.id} suggesting={suggesting} onAdd={board.add} onOpen={openStop} />
+          ? <PlanIdeas bank={bank} days={days} onMove={onMove} onTry={tryOnMap} tryingId={tryCard?.id} suggesting={suggesting} onAdd={board.add} onOpen={openStop} onDrag={setDragging} />
           : <PlanDays days={days} bank={bank} onMove={onMove} suggesting={suggesting} board={board} />}
         {children}
       </div>

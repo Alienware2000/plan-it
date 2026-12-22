@@ -8,6 +8,7 @@
 import { after } from "next/server";
 import { getTrip, touchActivity } from "@/lib/db";
 import { json, problem, readBody } from "@/lib/http";
+import { checkMember } from "@/lib/organizer";
 import { topUpPhotos } from "@/lib/ideas";
 
 export const maxDuration = 30; // a photo may be looked up after the answer is sent
@@ -17,7 +18,8 @@ export async function POST(request, { params }) {
   const { member, plan, chat } = await readBody(request);
   const trip = await getTrip(tripId);
   if (!trip) return problem("Trip not found", 404);
-  if (typeof member !== "string" || !trip.members.includes(member)) return problem("Pick your name first.");
+  const refused = await checkMember(trip, member);
+  if (refused) return refused;
   await touchActivity(tripId, member, { plan: Boolean(plan), chat: Boolean(chat) });
   // While somebody has the trip open, a card that still has no photo gets
   // another try (see topUpPhotos). It runs once the answer has been sent.

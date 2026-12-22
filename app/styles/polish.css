@@ -49,3 +49,77 @@ form.event-form .event-actions {
   position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 2; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom));
   padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); box-shadow: 0 -1px 0 var(--hairline);
 }
+
+/* ---------- who are you, and the organizer's private link ---------- */
+.who-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-add { display: flex; gap: 8px; margin: 16px 0 8px; }
+.who-add input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--sunk); font-size: 16px; }
+.who-add input:focus-visible { outline: 2px solid var(--dusk); outline-offset: 2px; }
+.sheet .who-organizer { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.who-organizer a { font-weight: 600; color: var(--ink); }
+.people-devices { max-width: 60ch; color: var(--ink-2); font-size: 15px; line-height: 22px; }
+.people-devices-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0; }
+.organizer-open { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
+.organizer-open img { border-radius: 14px; }
+.organizer-open p { max-width: 40ch; color: var(--ink-2); }
+
+/* ---------- date and time boxes ----------
+   An iPhone draws these its own way: as wide as it likes (so the two date
+   boxes ran into each other and out of the card), shorter than the other
+   boxes, and centered. This makes them ordinary boxes that stay in place. */
+input[type="date"], input[type="time"] {
+  appearance: none; -webkit-appearance: none;
+  display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; text-align: left;
+}
+.create-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.create-dates label { min-width: 0; }
+.create-dates input { height: 48px; line-height: 48px; }
+input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+.create-when { display: grid; gap: 8px; }
+.create-length { font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.create-length-wrong { font-weight: 600; color: var(--cherry); }
+
+/* ---------- putting a place on the map by its address ---------- */
+.locate { display: grid; gap: 8px; margin: 12px 0; padding: 12px; border-radius: 14px; background: var(--sunk); }
+.locate p { display: flex; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.locate p svg { flex: none; margin-top: 2px; }
+.locate > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.locate input { flex: 1 1 180px; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--surface); font-size: 16px; }
+.locate input:focus-visible { outline: 2px solid var(--dusk); outline-offset: 2px; }
+.locate .btn { flex: none; height: 44px; }
+.locate-open { padding: 0; font-size: 13px; }
+.lost-line svg { flex: none; }
+
+/* ---------- reminders ---------- */
+.people-remind { display: grid; justify-items: start; gap: 12px; margin: 12px 0 20px; padding: 16px; border-radius: 18px; background: var(--sunk); }
+.people-remind p { margin: 0; max-width: 60ch; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.people-remind pre { width: 100%; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface); font: inherit; font-size: 14px; line-height: 21px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.people-remind-done, .people-remind-none { display: flex; align-items: center; gap: 8px; }
+.people-remind-none { margin: 8px 0 16px; font-size: 14px; color: var(--ink-2); }
+
+/* ---------- buttons that say what they do ----------
+   Play and Add keep their words at every size. When the calendar is narrow
+   they move to a second row instead of shrinking to a bare picture. */
+.play span { display: inline; }
+.event-plus { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 40px; padding: 0 16px 0 12px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+@container (max-width: 600px) {
+  .cal-head { flex-wrap: wrap; }
+  .cal-head .cal-title { flex: 1 1 60%; }
+  .cal-head .cal-step { order: 1; }
+  .cal-head .cal-switch, .cal-head .cal-play, .cal-head .event-plus { order: 2; }
+  .cal-head .cal-play, .cal-head .event-plus { width: auto; height: 40px; padding: 0 14px 0 10px; font-size: 14px; gap: 6px; }
+}
+.rules-buttons { padding-left: 20px; }
+.composer-image + .composer-image { margin-left: 12px; }
+.plan-export-link { width: 100%; height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--sunk); font-size: 16px; }
+
+/* An empty date box says nothing at all on an iPhone, so it gets words there. */
+.create-pick { display: none; }
+@supports (-webkit-touch-callout: none) {
+  .create-dates label { position: relative; }
+  .create-pick { display: block; position: absolute; left: 14px; bottom: 0; line-height: 48px; font-style: normal; font-weight: 400; color: var(--ink-3); pointer-events: none; }
+}
+
+/* ---------- dragging onto the map ---------- */
+.board-map-drop::after { content: ""; position: absolute; inset: 0; z-index: 5; border: 3px dashed var(--dusk); background: rgba(255, 255, 255, 0.35); pointer-events: none; }
+.map-drop { position: absolute; left: 50%; top: 50%; z-index: 6; margin: 0; padding: 12px 20px; border-radius: 999px; background: var(--forest); color: #fff; font-weight: 600; white-space: nowrap; transform: translate(-50%, -50%); pointer-events: none; }

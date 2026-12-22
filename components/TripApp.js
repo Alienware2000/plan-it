@@ -22,6 +22,7 @@ import TripLink from "./TripLink";
 import UpdateFromChat from "./UpdateFromChat";
 import PlanView from "./PlanView";
 import VoteDeck from "./VoteDeck";
+import WhoAreYou from "./WhoAreYou";
 import { copyText } from "@/lib/copy";
 import { forgetTrip, rememberTrip } from "@/lib/recent";
 
@@ -47,7 +48,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
   const [missing, setMissing] = useState(false);
   const [offline, setOffline] = useState(false);
   const [savedName, setSavedName] = useState(null); // the name this browser remembers for the trip
-  const [asFriend, setAsFriend] = useState(false);  // the signed-in organizer chose to look as a friend (this visit only)
+  const [asFriend, setAsFriend] = useState(false);  // the organizer chose to look as a friend (this visit only)
   const [wide, setWide] = useState(false);          // a laptop-sized screen: the group chat sits beside the bank
   const [askName, setAskName] = useState(false);
   const [sheet, setSheet] = useState(null); // "invite" or "import", when one is open
@@ -62,13 +63,17 @@ export default function TripApp({ tripId, checkoutUrl }) {
   const knownIds = useRef(null);
   const changes = useRef(0); // goes up whenever this browser sends a vote
 
-  // Who is using this browser. A signed-in organizer opening their own trip
-  // is the organizer, on any device, whatever name the browser remembered
-  // before (they may have tried the friend's view first). They can still
-  // look at the trip as a friend by picking that name: that lasts one visit.
-  const ownsTrip = Boolean(data?.you?.ownsTrip);
+  // Who is using this browser. The server says whether they proved to be the
+  // organizer (see lib/organizer.js). If so they are the organizer, whatever
+  // name the browser remembered before. They can still look at the trip as a
+  // friend by picking that name: that lasts one visit.
+  const runsTrip = Boolean(data?.you?.isOrganizer);
   const ownerName = data ? organizerOf(data.trip) : null;
-  const me = ownsTrip && ownerName && !asFriend ? ownerName : savedName;
+  // The remembered name is no good when it is not on the trip, or when it is
+  // the organizer's and this is not the organizer. Then we ask again.
+  const nameRefused = Boolean(data && savedName && !runsTrip
+    && (!data.trip.members.includes(savedName) || (data.you.locked && savedName === ownerName)));
+  const me = runsTrip && ownerName && !asFriend ? ownerName : nameRefused ? null : savedName;
 
   // Load the trip, then again every few seconds so new cards and votes appear.
   const refresh = useCallback(async () => {
@@ -141,16 +146,16 @@ export default function TripApp({ tripId, checkoutUrl }) {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [tripId]);
 
-  // The signed-in organizer is never asked "Who are you?" on their own trip,
-  // and this browser remembers them as the organizer from now on.
+  // The organizer is never asked "Who are you?" on their own trip, and this
+  // browser remembers them as the organizer from now on.
   useEffect(() => {
-    if (!ownsTrip || !ownerName || asFriend) return;
+    if (!runsTrip || !ownerName || asFriend) return;
     localStorage.setItem(`plan-it:${tripId}:me`, ownerName);
     /* eslint-disable react-hooks/set-state-in-effect */
     setSavedName(ownerName);
     setAskName(false);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [ownsTrip, ownerName, asFriend, tripId]);
+  }, [runsTrip, ownerName, asFriend, tripId]);
 
   // Is this a laptop-sized screen? There the group chat sits beside the bank
   // and there is no "Add" tab, so the chat view is shown as the Ideas tab.
@@ -172,7 +177,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
   const planMark = data?.trip.last_change?.id || data?.trip.planned_at || null;
   const isMember = Boolean(me && data?.trip.members.includes(me));
   // The organizer looking as a friend is not that friend being here.
-  const lookingAsFriend = ownsTrip && asFriend;
+  const lookingAsFriend = runsTrip && asFriend;
   useEffect(() => {
     if (!isMember || lookingAsFriend) return;
     const tell = () => {
@@ -226,8 +231,8 @@ export default function TripApp({ tripId, checkoutUrl }) {
 
   function chooseName(name) {
     setAskName(false);
-    if (ownsTrip) {
-      // The signed-in organizer looking at the trip as a friend. It is not
+    if (runsTrip) {
+      // The organizer looking at the trip as a friend. It is not
       // saved, so the next visit starts as the organizer again.
       setAsFriend(name !== ownerName);
       setSavedName(name);
@@ -355,8 +360,10 @@ export default function TripApp({ tripId, checkoutUrl }) {
   // Ideas is the current tab.
   let shownView = view === "people" && !isOrganizer ? "ideas" : view;
   if (wide && shownView === "chat") shownView = "ideas";
-  // Not asked "Who are you?" when the signed-in owner is about to be set (above).
-  const askingName = askName && !(ownsTrip && !asFriend && savedName !== ownerName);
+  // Not asked "Who are you?" when the organizer is about to be set (above).
+  const askingName = (askName || nameRefused) && !(runsTrip && !asFriend && savedName !== ownerName);
+  // On a locked trip only the organizer can be the organizer.
+  const pickable = data.you?.locked && !runsTrip ? trip.members.filter((name) => name !== organizer) : trip.members;
 
   // One line that says what this person should do next: { text, short, label, view }.
   // `short` is the same thing in fewer words: a phone has room for one line.
@@ -365,8 +372,8 @@ export default function TripApp({ tripId, checkoutUrl }) {
   // and tapping it jumps to that day on the calendar.
   const suggestion = suggestionLine(trip, me, organizer);
   let next = null;
-  if (ownsTrip && asFriend) {
-    // The signed-in organizer is looking as a friend: say so, with the way back.
+  if (runsTrip && asFriend) {
+    // The organizer is looking as a friend: say so, with the way back.
     next = { text: `You are looking at this trip as ${me}.`, short: `Looking as ${me}.`, label: `Back to ${organizer}`, back: true };
   } else if (me && cards.length === 0) {
     next = isOrganizer
@@ -442,7 +449,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
         <div className="top-people">
           {isOrganizer && (
             <button className="btn-quiet invite" onClick={() => setSheet("invite")}>
-              <LinkIcon size={16} /><span>Invite friends</span>
+              <LinkIcon size={16} /><span>Invite<em> friends</em></span>
             </button>
           )}
           <button className="me" onClick={() => setAskName(true)} aria-label={me ? `You are ${me}. Switch person` : "Pick your name"}>
@@ -586,7 +593,7 @@ export default function TripApp({ tripId, checkoutUrl }) {
 
       {toast && <div className="toast" role="status">{toast}</div>}
 
-      {detailCard && <IdeaDetails trip={trip} card={detailCard} me={me} onVote={vote} onClose={() => setDetail(null)} />}
+      {detailCard && <IdeaDetails trip={trip} card={detailCard} me={me} onVote={vote} onChanged={refresh} onClose={() => setDetail(null)} />}
 
       {sheet === "invite" && (
         <div className="sheet-back" onClick={(e) => e.target === e.currentTarget && setSheet(null)}>
@@ -618,22 +625,8 @@ export default function TripApp({ tripId, checkoutUrl }) {
       {sheet === "import" && <UpdateFromChat tripId={tripId} onClose={() => { setSheet(null); refresh(); }} />}
 
       {askingName && (
-        <div className="sheet-back">
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="who-title">
-            <h2 id="who-title">Who are you?</h2>
-            <p>Pick your name so the group knows whose ideas and votes are whose. No account needed.</p>
-            <div className="who">
-              {trip.members.map((name) => (
-                <button key={name} className={name === me ? "who-btn on" : "who-btn"} onClick={() => chooseName(name)}>
-                  <Avatar members={trip.members} name={name} size={36} />
-                  {name}
-                  {name === organizer && <small>Organizer</small>}
-                </button>
-              ))}
-            </div>
-            {me && <button className="btn-text" onClick={() => setAskName(false)}>Stay as {me}</button>}
-          </div>
-        </div>
+        <WhoAreYou trip={trip} names={pickable} organizer={organizer} me={me} signIn={Boolean(trip.has_owner) && !data.you?.account}
+          onPick={chooseName} onAdded={async (name) => { await refresh(); chooseName(name); }} onClose={() => setAskName(false)} />
       )}
     </div>
   );

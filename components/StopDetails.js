@@ -19,7 +19,7 @@
 //   suggestions  the open suggestions about this stop that this person may see
 //   plan         what can be done, each a function returning a Promise of ""
 //                or the reason it was refused (missing ones are not offered):
-//                place, duplicate, remove, edit, feedback, suggestAt, approve, decline
+//                refresh (loads the trip again), place, duplicate, remove, edit, feedback, suggestAt, approve, decline
 //   onEdit       opens the full edit form
 //   onClose      closes the card
 
@@ -32,6 +32,7 @@ import { dayColor } from "@/lib/itinerary";
 import { listNames } from "@/lib/people";
 import { timeValue } from "./EventForm";
 import { BedIcon, CalendarIcon, ClockIcon, CloseIcon, CopyIcon, EditIcon, LinkIcon, LockIcon, PeopleIcon, PinIcon, PlaneIcon, TagIcon, TrashIcon, UnlockIcon } from "./Icons";
+import LocateForm from "./LocateForm";
 import { Avatar } from "./People";
 
 const LENGTHS = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 420, 480];
@@ -170,7 +171,7 @@ export default function StopDetails({ card, trip, days, me, canEdit, conflicts =
           {locked && planned && (
             <p className="lock-note">
               <LockIcon size={14} /> {card.kind === "flight" ? "Locked in place." : `Reserved for ${formatTime(card.start_min)} to ${formatTime(card.start_min + card.duration_min)}.`}
-              {canEdit ? " It cannot be dragged, and a rebuild plans around it. Unlock it here to move it." : ` This time is fixed, so there is nothing to suggest. Only ${organizer} can unlock it.`}
+              {canEdit ? " It cannot be dragged, and remaking the plan works around it. Unlock it here to move it." : ` This time is fixed, so there is nothing to suggest. Only ${organizer} can unlock it.`}
             </p>
           )}
           {myConflicts.map((conflict) => <p key={conflict.ids.join()} className="lock-warning" role="alert">{conflict.text}</p>)}
@@ -208,6 +209,11 @@ export default function StopDetails({ card, trip, days, me, canEdit, conflicts =
               </div>
             )}
           </dl>
+
+          {/* A flight has no single spot. Everything else belongs on the map. */}
+          {plan.refresh && card.kind !== "flight" && (canEdit || !isPlanOnly(card)) && (
+            <LocateForm card={card} tripId={trip.id} me={me} onDone={plan.refresh} />
+          )}
 
           {card.notes && <p className="stop-detail-notes">{card.notes}</p>}
           {card.note && <p className="stop-detail-why">{card.note}</p>}
