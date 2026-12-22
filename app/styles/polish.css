@@ -171,3 +171,4 @@ html { overflow-x: clip; }
 .lock-warning-top, .ghost-line { margin-top: 12px; }
 .idea-meta { flex-wrap: wrap; row-gap: 4px; }
 .maps-link { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 44px; font-weight: 600; color: var(--forest); text-decoration: underline; text-underline-offset: 3px; }
+.event-prefill .chip.on { background: var(--forest); color: #fff; }
