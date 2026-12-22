@@ -58,8 +58,10 @@ export default function EventForm({ trip, days, card = null, start = null, stays
   const [location, setLocation] = useState(card?.address || "");
   const [point, setPoint] = useState(null);   // { lat, lng, area } when the place was copied from the trip's stay
   // The two ends of a flight or train: { name, code, city, lat, lng }, or just { name } when typed.
-  const [leaves, setLeaves] = useState(card?.flight?.from || { name: (card?.kind === "flight" && card.address) || "" });
-  const [lands, setLands] = useState(card?.flight?.to || { name: "" });
+  // An older flight has no ends saved, but its title often says them: "LGA to YYZ".
+  const titleEnds = card?.kind === "flight" && !card.flight ? /^(?:flight )?(.+?) to (.+)$/i.exec(card.name) : null;
+  const [leaves, setLeaves] = useState(card?.flight?.from || { name: titleEnds?.[1] || (card?.kind === "flight" && card.address) || "" });
+  const [lands, setLands] = useState(card?.flight?.to || { name: titleEnds?.[2] || "" });
   const [number, setNumber] = useState(card?.flight?.number || "");
   const [airline, setAirline] = useState(card?.flight?.airline || "");
   const [finding, setFinding] = useState(false);
@@ -71,6 +73,7 @@ export default function EventForm({ trip, days, card = null, start = null, stays
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const asked = useRef("");      // the flight number that was looked up last
   const autoName = useRef("");   // the title the flight number wrote, so a second one may replace it
   const isStay = own && kind === "stay";
   const isFlight = own && kind === "flight";
@@ -108,9 +111,13 @@ export default function EventForm({ trip, days, card = null, start = null, stays
     if (stay.attachment_link) setLink(stay.attachment_link);
   }
 
-  // Fills in both airports from the flight number.
+  // Fills in both airports from the flight number, and answers { flight, title } or { problem }.
   async function findFlight() {
-    if (!number.trim()) return setFound("Type the flight number first, like BA117.");
+    if (!number.trim()) {
+      setFound("Type the flight number first, like BA117.");
+      return { problem: "Type the flight number first, like BA117." };
+    }
+    asked.current = number;
     setFinding(true);
     setFound("");
     try {
@@ -122,15 +129,28 @@ export default function EventForm({ trip, days, card = null, start = null, stays
       setAirline(flight.airline);
       setLeaves(flight.from);
       setLands(flight.to);
-      if (!name.trim() || name === autoName.current) {
-        autoName.current = `${flight.number} ${flight.from.city || flight.from.code} to ${flight.to.city || flight.to.code}`;
-        setName(autoName.current);
+      let title = name.trim();
+      if (!title || name === autoName.current) {
+        title = `${flight.number} ${flight.from.city || flight.from.code} to ${flight.to.city || flight.to.code}`;
+        autoName.current = title;
+        setName(title);
       }
       setFound(`${flight.airline || "Flight"} ${flight.number}. Now add the times from your ticket.`);
+      return { flight, title };
     } catch (problem) {
-      setFound(problem.message === "Failed to fetch" ? "No connection. Check the internet and try again." : problem.message);
+      const words = problem.message === "Failed to fetch" ? "No connection. Check the internet and try again." : problem.message;
+      setFound(words);
+      return { problem: words };
+    } finally {
+      setFinding(false);
     }
-    setFinding(false);
+  }
+
+  // A short stay is an evening in; a prolonged one checks out the next morning (or later).
+  function chooseStay(prolonged) {
+    setFrom(prolonged ? "15:00" : "20:00");
+    setUntil(prolonged ? "11:00" : "23:00");
+    setEndDay(prolonged ? Math.min(dayIndex + 1, lastDay) : dayIndex);
   }
 
   function toggleGuest(person) {
@@ -141,7 +161,16 @@ export default function EventForm({ trip, days, card = null, start = null, stays
     event.preventDefault();
     const startMin = timeToMinutes(from);
     const endMin = timeToMinutes(until);
-    if (own && !name.trim()) return setError("Give it a title.");
+    // Only the flight number was typed: look it up now, so the code alone is enough.
+    let flight = { number, airline, from: leaves, to: lands };
+    let title = name.trim();
+    if (isFlight && number.trim() && !leaves.name.trim() && !lands.name.trim()) {
+      const answer = await findFlight();
+      if (answer.problem) return setError(answer.problem);
+      flight = answer.flight;
+      title = answer.title;
+    }
+    if (own && !title) return setError("Give it a title.");
     if (startMin === null || endMin === null) return setError("Fill in the start and end times.");
     let durationMin = spanMinutes(dayIndex, startMin, isStay ? endDay : dayIndex, endMin);
     // An end time earlier than the start means it runs past midnight (a late flight).
@@ -150,12 +179,12 @@ export default function EventForm({ trip, days, card = null, start = null, stays
     if (guests.length === 0) return setError("Pick at least one person who is going.");
 
     const body = { dayIndex, startMin, durationMin, guests, notes, attachmentLink: link, reserved };
-    if (own) Object.assign(body, { kind, name: name.trim(), location: location.trim() });
+    if (own) Object.assign(body, { kind, name: title, location: location.trim() });
     // Coordinates copied from the trip's stay save a lookup, as long as the words were not changed after.
     if (own && point) Object.assign(body, { lat: point.lat, lng: point.lng, area: point.area });
     if (isFlight) {
       delete body.location;
-      body.flight = { number, airline, from: leaves, to: lands };
+      body.flight = flight;
     }
     // An idea keeps its name, but its address can be put right.
     if (editing && !isPlanOnly(card) && location.trim() !== (card.address || "")) body.location = location.trim();
@@ -168,14 +197,14 @@ export default function EventForm({ trip, days, card = null, start = null, stays
     if (problem) setError(problem);
   }
 
-  const title = editing ? `Edit ${card.name}` : "Add to the plan";
+  const heading = editing ? `Edit ${card.name}` : "Add to the plan";
   const lockLabel = own && kind === "flight" ? "Locked in place" : "This is a reservation";
 
   return (
     <div className="stop-detail-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form className="stop-detail event-form" role="dialog" aria-modal="true" aria-label={title} onSubmit={submit}>
+      <form className="stop-detail event-form" role="dialog" aria-modal="true" aria-label={heading} onSubmit={submit}>
         <header className="event-head">
-          <h2>{title}</h2>
+          <h2>{heading}</h2>
           <button type="button" className="stop-detail-close" onClick={onClose} aria-label="Close"><CloseIcon size={18} /></button>
         </header>
 
@@ -192,6 +221,13 @@ export default function EventForm({ trip, days, card = null, start = null, stays
               })}
             </div>
 
+            {isStay && lastDay > 0 && (
+              <div className="event-prefill" role="group" aria-label="How long?">
+                <button type="button" className={endDay === dayIndex ? "chip on" : "chip"} aria-pressed={endDay === dayIndex} onClick={() => chooseStay(false)}>Short stay</button>
+                <button type="button" className={endDay > dayIndex ? "chip on" : "chip"} aria-pressed={endDay > dayIndex} disabled={dayIndex === lastDay} onClick={() => chooseStay(true)}>Prolonged stay</button>
+              </div>
+            )}
+
             {isStay && knownStays.length > 0 && (
               <div className="event-prefill">
                 <span>Same place as before?</span>
@@ -204,8 +240,9 @@ export default function EventForm({ trip, days, card = null, start = null, stays
             {isFlight && (
               <div className="event-flight">
                 <label className="event-field">
-                  <span>Flight number <em>optional</em></span>
+                  <span>Flight number <em>fills in the rest</em></span>
                   <input type="text" value={number} onChange={(e) => setNumber(e.target.value)} maxLength={10} placeholder="BA117" autoCapitalize="characters" autoCorrect="off"
+                    onBlur={() => { if (number.trim().length > 2 && number !== asked.current) findFlight(); }}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findFlight(); } }} />
                 </label>
                 <button type="button" className="btn-quiet" onClick={findFlight} disabled={finding}>{finding ? "Looking" : "Fill in the airports"}</button>
@@ -215,7 +252,7 @@ export default function EventForm({ trip, days, card = null, start = null, stays
 
             <label className="event-field">
               <span>Title</span>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required={!(isFlight && number.trim())}
                 placeholder={kind === "flight" ? "Flight to London" : kind === "stay" ? "Chill at the Airbnb" : "Dinner with Sam's cousin"} />
             </label>
           </>
